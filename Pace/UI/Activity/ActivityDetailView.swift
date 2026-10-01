@@ -42,9 +42,11 @@ struct ActivityDetailView: View {
                 ActivityStatsGrid(activity: a, detail: detail)
 
                 if let detail {
+                    ActivityInsightsCard(activity: a, detail: detail)
                     if let zones = model.zoneSeconds(for: a.id), zones.reduce(0, +) > 60 {
                         EffortZonesCard(activity: a, zoneSeconds: zones)
                     }
+                    PaceZonesCard(activity: a, detail: detail)
                     if a.hasDistance, detail.distance.count > 1 {
                         SplitsCard(activity: a, detail: detail)
                     }

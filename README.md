@@ -1,0 +1,76 @@
+# Pace
+
+A personal, free alternative to Strava's subscription analysis. Pace reads every workout your Apple Watch has ever saved to Apple Health, past and future, and analyzes it on your iPhone. There's no account, no server and no subscription.
+
+## Install on your iPhone
+
+1. **Sign in to Xcode** (one time only): open Xcode › Settings › Accounts › **+** › Apple ID, and sign in with the account for team `YOURTEAMID`. Command-line builds need this so Xcode can register `com.lucar.Pace` with the HealthKit capability.
+2. Unlock your iPhone and keep it connected (USB or the same Wi-Fi).
+3. Run:
+
+   ```bash
+   cd ~/Developer/Pace && ./install-iphone.sh
+   ```
+
+   The script bumps the build number, builds, installs, launches and checks the installed build.
+4. In the app, tap **Connect Apple Health**, then **Turn On All** › **Allow**. Pace imports your whole workout history and analyzes it in the background; a progress card shows how far it has got.
+
+## Features
+
+**Activities**
+- Feed of every workout (runs, rides, walks, hikes, swims, strength, HIIT, yoga…) with map snapshots, Relative Effort and PR badges
+- Search by title or notes, filter by sport, edit titles, notes, perceived exertion (RPE), gear and tags (Race, Long Run, Workout…)
+- This-week summary with a daily chart and goal ring
+
+**Activity analysis**
+- Interactive route map coloured by pace, heart rate or elevation, with distance markers
+- Distance, moving and elapsed time, pace or speed, **grade-adjusted pace (GAP)**, best pace, elevation, heart rate, cadence, power, calories and weather
+- **On-device insights**: PRs, negative splits, pacing consistency, aerobic decoupling, comparison with similar recent workouts, intensity mix, hills and heat
+- **Relative Effort** (TRIMP), with time in each of 5 **heart-rate zones**
+- **Pace zones** from your VDOT threshold pace
+- **Splits** per km or mile with pace bars, elevation and HR, and a GAP toggle
+- **Laps** and segments recorded on the watch
+- **Analysis charts** with scrubbing: pace, heart rate, elevation, cadence, power, stride length, vertical oscillation and ground contact time
+- **Best efforts** found anywhere in the activity (400m → marathon; 5 km → 100 mi for rides), ranked against your all-time list
+- **Power curve** compared with your all-time best
+- **Segments**: create one from any section of a route; Pace finds every past and future pass and keeps a leaderboard
+- **Matched activities**: every time you ran the same route, with a trend chart
+- **Share card** image and **GPX export** (route, elevation, time, HR)
+
+**Training**
+- Training status (Fresh, Maintaining, Productive, Overreaching)
+- **Weekly Relative Effort** compared with your 3-week range
+- **Fitness & Freshness** (42-day fitness, 7-day fatigue, form)
+- Weekly volume by distance, time, elevation or count, per sport, over 12, 26 or 52 weeks
+- Year-to-date cumulative distance against last year
+- **Training log** calendar, streaks, and weekly/monthly/yearly **goals**
+
+**Maps**
+- **Personal heatmap** of every GPS activity, filterable by sport and year
+- Segment list and per-segment leaderboards
+
+**Records**
+- **Race predictor** and **VDOT**, with predicted times from 1 mile to the marathon and Daniels training paces
+- Running and cycling best efforts with history charts and top-15 lists
+- Races list (activities you tag as a race)
+- Cycling power curve (all-time vs. 90 days) and estimated FTP
+- All-time bests: longest run and ride, biggest climb, highest effort…
+- **Health trends**: Cardio Fitness (VO₂max), resting HR, HRV and weight
+
+**You**
+- All-time and year-by-sport totals
+- **Year in Sport**: a grid of every day of the year, hours per month, favourite days, time of day and sport mix
+- **Gear** tracking (shoes and bikes) with automatic mileage and replacement warnings
+- Settings: units, max and resting HR (automatic or custom), zone method, re-analysis, data source
+
+## How it works
+
+- `HealthKitSource` reads `HKWorkout`s, GPS routes (`HKWorkoutRoute`) and time series via `HKStatisticsCollectionQuery`. Health de-duplicates overlapping Watch and iPhone samples for you. The app is read-only and never writes to Health.
+- Each workout is analyzed once in the background (`Analyzer`), and the results are cached in Application Support. Re-opening the app only analyzes new workouts.
+- `Insights` derives cross-activity data: Fitness, records, power bests and matched routes.
+- **Sample data**: run on the Simulator with `-demo` (or tap **Explore with Sample Data**) to get about 11 months of realistic training around Milan.
+
+## Project
+
+- `project.yml` is the XcodeGen spec. Run `xcodegen generate` after adding files.
+- iOS 18+, SwiftUI, Swift Charts, MapKit and HealthKit, with no third-party dependencies.

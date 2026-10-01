@@ -26,6 +26,14 @@ struct RootView: View {
         }
         .environment(\.fmt, Fmt(units: model.user.units))
         .tint(.brand)
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-seedHealth") {
+                do { try await HealthSeeder.seed() } catch { print("Seeding failed: \(error)") }
+                await model.refresh(force: true)
+            }
+        }
+        #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Picks up new workouts every time the app comes to the foreground.
             if phase == .active, model.user.hasOnboarded {

@@ -291,7 +291,7 @@ struct SegmentEffortsCard: View {
         let list = model.segmentEfforts(in: activity.id)
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                CardHeader("Segments", subtitle: "\(list.count) segment efforts")
+                CardHeader("Segments", subtitle: list.count == 1 ? "1 segment effort" : "\(list.count) segment efforts")
                 ForEach(list, id: \.1.id) { seg, effort, rank in
                     NavigationLink(value: seg) {
                         HStack {

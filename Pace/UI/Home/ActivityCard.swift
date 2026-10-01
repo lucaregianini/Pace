@@ -31,10 +31,20 @@ struct ActivityCard: View {
                 }
             }
 
-            if prs > 0 {
-                Label(prs == 1 ? "1 personal record" : "\(prs) achievements", systemImage: "trophy.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.orange)
+            if prs > 0 || model.annotation(for: a.id).tag != nil {
+                HStack(spacing: 12) {
+                    if let tag = model.annotation(for: a.id).tag {
+                        Label(tag.name, systemImage: tag.symbol)
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                    }
+                    if prs > 0 {
+                        Label(prs == 1 ? "1 personal record" : "\(prs) achievements", systemImage: "trophy.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
 
             if track.count > 1 && !a.isIndoor {

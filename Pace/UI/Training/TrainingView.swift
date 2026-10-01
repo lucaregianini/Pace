@@ -10,6 +10,7 @@ struct TrainingView: View {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
                     TrainingStatusCard()
+                    WeeklyEffortCard()
                     FitnessCard()
                     WeeklyVolumeCard()
                     YearProgressCard()
@@ -390,5 +391,55 @@ struct GoalRow: View {
         let elapsed = Date().timeIntervalSince(interval.start) / interval.duration
         let expected = goal.target * elapsed
         return value >= expected ? "Ahead of pace" : "\(fmt.goalValue(expected - value, metric: goal.metric)) behind pace"
+    }
+}
+
+struct WeeklyEffortCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let cal = Calendar.current
+        let thisWeek = cal.dateInterval(of: .weekOfYear, for: Date())!.start
+        let weeks: [(Date, Double)] = (0..<8).reversed().map { i in
+            let s = cal.date(byAdding: .weekOfYear, value: -i, to: thisWeek)!
+            let e = cal.date(byAdding: .weekOfYear, value: 1, to: s)!
+            let sum = model.activities.filter { $0.start >= s && $0.start < e }.reduce(0) { $0 + (model.insights.effort[$1.id] ?? 0) }
+            return (s, sum)
+        }
+        let previous = weeks.dropLast().suffix(3).map(\.1)
+        let lo = (previous.min() ?? 0) * 0.85, hi = (previous.max() ?? 0) * 1.1
+        let current = weeks.last?.1 ?? 0
+        let status: (String, Color) = current > hi ? ("Above your range", .red) : current >= lo ? ("Within your range", .green) : ("Below your range", .blue)
+
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader("Weekly Relative Effort", subtitle: "Compared with your previous 3 weeks")
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(Int(current.rounded()))")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(EffortLevel.color(current / 4))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(status.0).font(.subheadline.weight(.semibold)).foregroundStyle(status.1)
+                    Text("Range \(Int(lo))–\(Int(hi))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
+            }
+            Chart {
+                RectangleMark(xStart: .value("Start", weeks.first!.0), xEnd: .value("End", cal.date(byAdding: .weekOfYear, value: 1, to: thisWeek)!),
+                              yStart: .value("Low", lo), yEnd: .value("High", hi))
+                    .foregroundStyle(Color.green.opacity(0.12))
+                ForEach(weeks, id: \.0) { w in
+                    BarMark(x: .value("Week", w.0, unit: .weekOfYear), y: .value("Effort", w.1), width: .ratio(0.55))
+                        .foregroundStyle(w.0 == thisWeek ? Color.brand : Color.brand.opacity(0.4))
+                        .cornerRadius(4)
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .weekOfYear, count: 2)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                }
+            }
+            .frame(height: 140)
+        }
+        .card()
     }
 }

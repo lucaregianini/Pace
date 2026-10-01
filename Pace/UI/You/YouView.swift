@@ -128,6 +128,13 @@ struct YearInSportView: View {
                 .card()
 
                 VStack(alignment: .leading, spacing: 10) {
+                    CardHeader("Every Day of \(String(year))", subtitle: "\(activeDays) active days")
+                    YearGrid(year: year, minutesByDay: Dictionary(grouping: acts) { cal.startOfDay(for: $0.start) }
+                        .mapValues { $0.reduce(0) { $0 + $1.movingTime } / 60 })
+                }
+                .card()
+
+                VStack(alignment: .leading, spacing: 10) {
                     CardHeader("Hours per Month", subtitle: topMonth.map { "Biggest month: \(cal.monthSymbols[$0.0 - 1])" })
                     Chart(byMonth, id: \.0) { m in
                         BarMark(x: .value("Month", cal.shortMonthSymbols[m.0 - 1]), y: .value("Hours", m.1))
@@ -180,5 +187,35 @@ struct YearInSportView: View {
         .background(Color.pageBackground)
         .navigationTitle("Year in Sport")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// GitHub-style grid of every day in the year, shaded by training minutes.
+struct YearGrid: View {
+    let year: Int
+    let minutesByDay: [Date: Double]
+
+    var body: some View {
+        let cal = Calendar.current
+        let start = cal.date(from: DateComponents(year: year, month: 1, day: 1))!
+        let offset = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
+        let days = cal.range(of: .day, in: .year, for: start)?.count ?? 365
+        let maxM = max(minutesByDay.values.max() ?? 60, 60)
+        Canvas { ctx, size in
+            let cols = CGFloat((days + offset + 6) / 7)
+            let cell = min(size.width / cols, size.height / 7)
+            let gap = cell * 0.18
+            for i in 0..<days {
+                let idx = i + offset
+                let col = CGFloat(idx / 7), row = CGFloat(idx % 7)
+                let rect = CGRect(x: col * cell, y: row * cell, width: cell - gap, height: cell - gap)
+                let d = cal.date(byAdding: .day, value: i, to: start)!
+                let m = minutesByDay[d] ?? 0
+                let color: Color = m > 0 ? Color.brand.opacity(0.25 + 0.75 * min(1, sqrt(m / maxM))) : Color(.tertiarySystemFill)
+                ctx.fill(Path(roundedRect: rect, cornerRadius: cell * 0.2), with: .color(color))
+            }
+        }
+        .frame(height: 64)
+        .accessibilityLabel("Calendar of training days in \(String(year))")
     }
 }

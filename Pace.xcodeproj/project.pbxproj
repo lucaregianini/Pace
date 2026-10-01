@@ -12,8 +12,10 @@
 		1158C4D112199A8FC02C6F55 /* MapsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0749D81F42E32FBA5EFD321B /* MapsView.swift */; };
 		2327CDDAD3C488E913A7A0BA /* Insights.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C3C89FE1234C3A83C6EB03 /* Insights.swift */; };
 		3F6D0AF553ED2B1BBA70D735 /* Geo.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBAD52C6713F8E45B1F4BA02 /* Geo.swift */; };
+		3FD74B89F5006274C99D682F /* HealthSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93436916FB3BB167715A20E /* HealthSeeder.swift */; };
 		40E1F4BDD1D0FC2DCA1A147F /* AnalysisCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAD3093F60B317116A187B6B /* AnalysisCharts.swift */; };
 		4468C35C67ADF8EB32279867 /* Sport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C264AB42D79F2842153C8C /* Sport.swift */; };
+		4D4C17C9867754FD681006F7 /* InsightCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6507510C64FAA8DA59C192C4 /* InsightCards.swift */; };
 		4ECD568E0E1BF8EB4E192CC0 /* HealthKitSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B78563B98F95B28EC644FA /* HealthKitSource.swift */; };
 		60D9CE21C6748EC13665DFCC /* UserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C7EA031B3B58F332CF5DEB /* UserData.swift */; };
 		61768FEFD611FD90F56AA2F9 /* PaceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5FED05DBB3D7AB42D566BAE /* PaceApp.swift */; };
@@ -39,6 +41,7 @@
 		C3A2A3D06188BC6951A9B922 /* TrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36B0FB87E2779BD5394B6303 /* TrainingView.swift */; };
 		CE195537E7DDDFD412540035 /* EffortTrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF86E6BFE5FD707DBF8DDDF8 /* EffortTrendChart.swift */; };
 		D853187D2C7B6FE8D1D3ED7C /* ActivityCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C353B775B8E0B62FBB3C65C4 /* ActivityCard.swift */; };
+		E30CC7B56D65740EB433CD04 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */; };
 		E8E45C35B325DAF9B1141E7B /* Analyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D56F6985A1D4BCBF4451592F /* Analyzer.swift */; };
 		E930D9D909CDD317B9FAE9FC /* SeriesMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 344A629EA4CE5A5E08886EE7 /* SeriesMath.swift */; };
 		EB9D0BEDADC56DDA3556557B /* ActivityDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C7FF3F5E7CFCA02F28B410 /* ActivityDetailView.swift */; };
@@ -65,6 +68,8 @@
 		5DE567E98F1DF8166693AFA7 /* Pace.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Pace.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DF5FFF7A8E87CF6B9588613 /* RouteMaps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteMaps.swift; sourceTree = "<group>"; };
 		5E6956CDF87BE6A18244C192 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		6507510C64FAA8DA59C192C4 /* InsightCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCards.swift; sourceTree = "<group>"; };
+		68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityInsights.swift; sourceTree = "<group>"; };
 		75C7EA031B3B58F332CF5DEB /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
 		92695C20E99FB21E3B34DB5F /* Pace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pace.entitlements; sourceTree = "<group>"; };
 		94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySections.swift; sourceTree = "<group>"; };
@@ -76,6 +81,7 @@
 		A470E74B9AC5CBC0A8498EF5 /* HealthTrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTrendsView.swift; sourceTree = "<group>"; };
 		AB9D7C634505983B30BA3820 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		B8ECCD197D3C81A0B6B81A1D /* RunningCalc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningCalc.swift; sourceTree = "<group>"; };
+		B93436916FB3BB167715A20E /* HealthSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSeeder.swift; sourceTree = "<group>"; };
 		BAD3093F60B317116A187B6B /* AnalysisCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisCharts.swift; sourceTree = "<group>"; };
 		BCBD1E9A2C1F00226CF7D6F4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C353B775B8E0B62FBB3C65C4 /* ActivityCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCard.swift; sourceTree = "<group>"; };
@@ -93,6 +99,7 @@
 		0175000ED5AAD021AE6E266E /* Analytics */ = {
 			isa = PBXGroup;
 			children = (
+				68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */,
 				D56F6985A1D4BCBF4451592F /* Analyzer.swift */,
 				28A4F1E1368F67C0D0BA5E21 /* Fitness.swift */,
 				CBAD52C6713F8E45B1F4BA02 /* Geo.swift */,
@@ -127,6 +134,7 @@
 				A3E33986B5E2813FD4AA8D96 /* DataSource.swift */,
 				27219F8DCA22B3C33C820FC3 /* DemoSource.swift */,
 				28B78563B98F95B28EC644FA /* HealthKitSource.swift */,
+				B93436916FB3BB167715A20E /* HealthSeeder.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -259,6 +267,7 @@
 				94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */,
 				19C8F54B3D1AFBE26022DD0D /* ActivitySheets.swift */,
 				BAD3093F60B317116A187B6B /* AnalysisCharts.swift */,
+				6507510C64FAA8DA59C192C4 /* InsightCards.swift */,
 				5DF5FFF7A8E87CF6B9588613 /* RouteMaps.swift */,
 			);
 			path = Activity;
@@ -338,6 +347,7 @@
 				9E28E8C600AB921F421E81B8 /* Activity.swift in Sources */,
 				D853187D2C7B6FE8D1D3ED7C /* ActivityCard.swift in Sources */,
 				EB9D0BEDADC56DDA3556557B /* ActivityDetailView.swift in Sources */,
+				E30CC7B56D65740EB433CD04 /* ActivityInsights.swift in Sources */,
 				A1570D4C1E060A444FBEAFA3 /* ActivitySections.swift in Sources */,
 				75D40AF9791C3820F14F67FA /* ActivitySheets.swift in Sources */,
 				40E1F4BDD1D0FC2DCA1A147F /* AnalysisCharts.swift in Sources */,
@@ -354,8 +364,10 @@
 				3F6D0AF553ED2B1BBA70D735 /* Geo.swift in Sources */,
 				079D20E78391E75BE720C266 /* HRZones.swift in Sources */,
 				4ECD568E0E1BF8EB4E192CC0 /* HealthKitSource.swift in Sources */,
+				3FD74B89F5006274C99D682F /* HealthSeeder.swift in Sources */,
 				6F76B3D61B9F28DF0DB154A9 /* HealthTrendsView.swift in Sources */,
 				8D5FDB1B246508DE39E06B24 /* HomeView.swift in Sources */,
+				4D4C17C9867754FD681006F7 /* InsightCards.swift in Sources */,
 				2327CDDAD3C488E913A7A0BA /* Insights.swift in Sources */,
 				1158C4D112199A8FC02C6F55 /* MapsView.swift in Sources */,
 				8B5D46E674015564D122F548 /* Matching.swift in Sources */,

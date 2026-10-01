@@ -36,6 +36,7 @@ struct RecordsView: View {
                             .buttonStyle(.plain)
                     }
                     EffortListCard(sport: .run, title: "Running Best Efforts")
+                    RacesCard()
                     PowerBestsCard()
                     EffortListCard(sport: .ride, title: "Cycling Best Efforts")
                     AllTimeCard()
@@ -332,5 +333,23 @@ struct AllTimeCard: View {
             out.append(("Most Calories", "\(Int(kcal)) kcal", a, "bolt.heart.fill"))
         }
         return out
+    }
+}
+
+struct RacesCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.fmt) private var fmt
+
+    var body: some View {
+        let races = model.activities.filter { model.annotation(for: $0.id).tag == .race }
+        VStack(alignment: .leading, spacing: 10) {
+            CardHeader("Races", subtitle: races.isEmpty ? "Tag an activity as a Race (Edit Activity) to build your race history." : "\(races.count) races")
+            ForEach(races.prefix(10)) { a in
+                NavigationLink(value: a) { CompactActivityRow(activity: a) }
+                    .buttonStyle(.plain)
+                if a.id != races.prefix(10).last?.id { Divider() }
+            }
+        }
+        .card()
     }
 }

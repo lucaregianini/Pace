@@ -18,6 +18,30 @@ struct ActivityAnnotation: Codable, Hashable {
     var gearID: UUID?
     /// 1–10 perceived exertion.
     var perceivedExertion: Int?
+    var tag: ActivityTag?
+}
+
+enum ActivityTag: String, Codable, CaseIterable, Identifiable {
+    case race, longRun, workout, easy, commute
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .race: "Race"
+        case .longRun: "Long Run"
+        case .workout: "Workout"
+        case .easy: "Easy"
+        case .commute: "Commute"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .race: "flag.checkered"
+        case .longRun: "road.lanes"
+        case .workout: "stopwatch"
+        case .easy: "leaf"
+        case .commute: "briefcase"
+        }
+    }
 }
 
 enum GearKind: String, Codable, CaseIterable, Identifiable {

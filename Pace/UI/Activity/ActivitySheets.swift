@@ -9,12 +9,19 @@ struct EditActivityView: View {
     @State private var notes = ""
     @State private var gearID: UUID?
     @State private var rpe: Double = 0
+    @State private var tag: ActivityTag?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Title") {
                     TextField(activity.defaultTitle, text: $title)
+                }
+                Section("Type") {
+                    Picker("Tag", selection: $tag) {
+                        Text("None").tag(ActivityTag?.none)
+                        ForEach(ActivityTag.allCases) { Label($0.name, systemImage: $0.symbol).tag(Optional($0)) }
+                    }
                 }
                 Section("Description") {
                     TextField("How did it feel?", text: $notes, axis: .vertical)
@@ -56,6 +63,7 @@ struct EditActivityView: View {
                         a.notes = notes.isEmpty ? nil : notes
                         a.perceivedExertion = rpe == 0 ? nil : Int(rpe)
                         a.gearID = gearID
+                        a.tag = tag
                         model.setAnnotation(a, for: activity.id)
                         dismiss()
                     }
@@ -68,6 +76,7 @@ struct EditActivityView: View {
                 notes = a.notes ?? ""
                 gearID = a.gearID
                 rpe = Double(a.perceivedExertion ?? 0)
+                tag = a.tag
             }
         }
     }
@@ -290,6 +299,7 @@ struct CreateSegmentView: View {
                             Annotation("End", coordinate: selCoords.last!, anchor: .center) { MapDot(color: .red) }
                         }
                     }
+                    .mapStyle(.standard(pointsOfInterest: .excludingAll))
                     .frame(height: 260)
                     .listRowInsets(EdgeInsets())
                 }
