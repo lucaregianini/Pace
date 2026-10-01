@@ -1,0 +1,323 @@
+import SwiftUI
+
+// MARK: Gear
+
+struct GearListView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.fmt) private var fmt
+    @State private var editing: Gear?
+    @State private var adding = false
+
+    var body: some View {
+        List {
+            if model.user.gear.isEmpty {
+                EmptyStateView(symbol: "shoeprints.fill", title: "Track Your Gear",
+                               message: "Add shoes or bikes to see how many \(fmt.isMetric ? "kilometers" : "miles") they've covered and when to replace them.")
+            }
+            ForEach([false, true], id: \.self) { retired in
+                let items = model.user.gear.filter { $0.isRetired == retired }
+                if !items.isEmpty {
+                    Section(retired ? "Retired" : "Active") {
+                        ForEach(items) { g in
+                            Button { editing = g } label: { GearRow(gear: g) }
+                                .buttonStyle(.plain)
+                        }
+                        .onDelete { idx in
+                            let ids = idx.map { items[$0].id }
+                            model.user.gear.removeAll { ids.contains($0.id) }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Gear")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add Gear", systemImage: "plus") { adding = true }
+            }
+        }
+        .sheet(item: $editing) { g in GearEditView(gear: g, isNew: false) }
+        .sheet(isPresented: $adding) {
+            GearEditView(gear: Gear(name: "", kind: .shoes, retireDistance: 800_000, defaultSports: [.run], inUseSince: Date()), isNew: true)
+        }
+    }
+}
+
+struct GearRow: View {
+    let gear: Gear
+    @Environment(AppModel.self) private var model
+    @Environment(\.fmt) private var fmt
+
+    var body: some View {
+        let d = model.distance(of: gear)
+        let p = d / max(gear.retireDistance, 1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: gear.kind.symbol).foregroundStyle(Color.brand).frame(width: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(gear.name).font(.headline)
+                    if !gear.brand.isEmpty { Text(gear.brand).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Text(fmt.distanceWithUnit(d, decimals: 0)).font(.subheadline.weight(.semibold).monospacedDigit())
+            }
+            ProgressView(value: min(1, p))
+                .tint(p > 0.9 ? .red : p > 0.75 ? .orange : .brand)
+            Text(p >= 1 ? "Past its suggested lifespan" : "\(fmt.distanceWithUnit(max(0, gear.retireDistance - d), decimals: 0)) until replacement")
+                .font(.caption).foregroundStyle(p >= 1 ? .red : .secondary)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+}
+
+struct GearEditView: View {
+    @State var gear: Gear
+    let isNew: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.fmt) private var fmt
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Type", selection: $gear.kind) {
+                        ForEach(GearKind.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: gear.kind) { _, k in
+                        if isNew {
+                            gear.defaultSports = k == .shoes ? [.run] : [.ride]
+                            gear.retireDistance = k == .shoes ? 800_000 : 15_000_000
+                        }
+                    }
+                    TextField("Name (e.g. Pegasus 41)", text: $gear.name)
+                    TextField("Brand", text: $gear.brand)
+                }
+                Section {
+                    LabeledContent("Starting distance") {
+                        TextField("0", value: Binding(get: { gear.startDistance / fmt.distUnit },
+                                                      set: { gear.startDistance = $0 * fmt.distUnit }),
+                                  format: .number.precision(.fractionLength(0)))
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Replace after") {
+                        TextField("800", value: Binding(get: { gear.retireDistance / fmt.distUnit },
+                                                        set: { gear.retireDistance = $0 * fmt.distUnit }),
+                                  format: .number.precision(.fractionLength(0)))
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
+                    DatePicker("In use since", selection: $gear.inUseSince, displayedComponents: .date)
+                } footer: {
+                    Text("Distances in \(fmt.distLabel). Activities after the start date are counted automatically.")
+                }
+                Section("Use by default for") {
+                    ForEach(Sport.allCases.filter(\.tracksDistance)) { s in
+                        Toggle(isOn: Binding(
+                            get: { gear.defaultSports.contains(s) },
+                            set: { on in
+                                if on { gear.defaultSports.append(s) } else { gear.defaultSports.removeAll { $0 == s } }
+                            })) {
+                            Label(s.plural, systemImage: s.symbol)
+                        }
+                    }
+                }
+                if !isNew {
+                    Section {
+                        Toggle("Retired", isOn: $gear.isRetired)
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "New Gear" : "Edit Gear")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        if let i = model.user.gear.firstIndex(where: { $0.id == gear.id }) {
+                            model.user.gear[i] = gear
+                        } else {
+                            model.user.gear.append(gear)
+                        }
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(gear.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Goals
+
+struct GoalsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var adding = false
+
+    var body: some View {
+        List {
+            if model.user.goals.isEmpty {
+                EmptyStateView(symbol: "target", title: "No Goals Yet", message: "Goals keep you consistent. Try a weekly distance or a yearly total.")
+            }
+            ForEach(model.user.goals) { g in GoalRow(goal: g).padding(.vertical, 4) }
+                .onDelete { model.user.goals.remove(atOffsets: $0) }
+        }
+        .navigationTitle("Goals")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { Button("Add Goal", systemImage: "plus") { adding = true } }
+        }
+        .sheet(isPresented: $adding) { GoalEditView() }
+    }
+}
+
+struct GoalEditView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.fmt) private var fmt
+    @Environment(\.dismiss) private var dismiss
+    @State private var sport: Sport? = .run
+    @State private var metric: GoalMetric = .distance
+    @State private var period: GoalPeriod = .week
+    @State private var amount: Double = 30
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Sport", selection: $sport) {
+                    Text("All Sports").tag(Sport?.none)
+                    ForEach(Sport.allCases) { Text($0.name).tag(Optional($0)) }
+                }
+                Picker("Period", selection: $period) {
+                    ForEach(GoalPeriod.allCases) { Text($0.name).tag($0) }
+                }
+                Picker("Measure", selection: $metric) {
+                    ForEach(GoalMetric.allCases) { Text($0.name).tag($0) }
+                }
+                LabeledContent("Target") {
+                    HStack {
+                        TextField("Amount", value: $amount, format: .number)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        Text(unitLabel).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("New Goal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        model.user.goals.append(Goal(sport: sport, metric: metric, period: period, target: target))
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(amount <= 0)
+                }
+            }
+        }
+    }
+
+    private var unitLabel: String {
+        switch metric {
+        case .distance: fmt.distLabel
+        case .time: "hours"
+        case .elevation: fmt.elevLabel
+        case .count: "workouts"
+        }
+    }
+
+    private var target: Double {
+        switch metric {
+        case .distance: amount * fmt.distUnit
+        case .time: amount * 3600
+        case .elevation: fmt.isMetric ? amount : amount / 3.28084
+        case .count: amount
+        }
+    }
+}
+
+// MARK: Settings
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmReanalyze = false
+
+    var body: some View {
+        @Bindable var model = model
+        let zones = model.zones
+        Form {
+            Section("Profile") {
+                TextField("Name", text: $model.user.athleteName)
+                Picker("Units", selection: $model.user.units) {
+                    ForEach(UnitSystem.allCases) { Text($0.name).tag($0) }
+                }
+            }
+
+            Section {
+                Toggle("Custom Max Heart Rate", isOn: Binding(
+                    get: { model.user.maxHR != nil },
+                    set: { model.user.maxHR = $0 ? model.maxHR : nil }))
+                if let m = model.user.maxHR {
+                    Stepper("Max HR: \(Int(m)) bpm", value: Binding(get: { m }, set: { model.user.maxHR = $0 }), in: 140...225)
+                } else {
+                    LabeledContent("Max HR (auto)", value: "\(Int(model.maxHR)) bpm")
+                }
+                Toggle("Custom Resting Heart Rate", isOn: Binding(
+                    get: { model.user.restingHR != nil },
+                    set: { model.user.restingHR = $0 ? model.restingHR : nil }))
+                if let r = model.user.restingHR {
+                    Stepper("Resting HR: \(Int(r)) bpm", value: Binding(get: { r }, set: { model.user.restingHR = $0 }), in: 30...100)
+                } else {
+                    LabeledContent("Resting HR (auto)", value: "\(Int(model.restingHR)) bpm")
+                }
+                Picker("Zone Method", selection: $model.user.zoneMethod) {
+                    ForEach(ZoneMethod.allCases) { Text($0.name).tag($0) }
+                }
+            } header: {
+                Text("Heart Rate")
+            } footer: {
+                Text("Auto max HR uses the highest heart rates in your workouts from the past year. Resting HR comes from Apple Health. These drive zones, Relative Effort and Fitness.")
+            }
+
+            Section("Your Zones") {
+                ForEach(0..<5, id: \.self) { z in
+                    let r = zones.range(of: z)
+                    HStack {
+                        Circle().fill(HRZones.colors[z]).frame(width: 10, height: 10)
+                        Text("Z\(z + 1) \(HRZones.names[z])")
+                        Spacer()
+                        Text(r.1.map { "\(r.0)–\($0) bpm" } ?? "\(r.0)+ bpm").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+            }
+
+            Section {
+                LabeledContent("Data Source", value: model.user.useDemoData ? "Sample Data" : "Apple Health")
+                LabeledContent("Workouts", value: "\(model.activities.count)")
+                if model.user.useDemoData {
+                    Button("Connect Apple Health") { Task { await model.connectHealth() } }
+                } else {
+                    Button("Re-request Health Access") { Task { await model.connectHealth() } }
+                    Button("Explore Sample Data") { Task { await model.startDemo() } }
+                }
+                Button("Re-analyze All Workouts") { confirmReanalyze = true }
+            } header: {
+                Text("Data")
+            } footer: {
+                Text("Pace only reads from Apple Health. To change permissions, open Settings › Health › Data Access & Devices › Pace. All analysis happens on this iPhone.")
+            }
+
+            Section {
+                LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
+            }
+        }
+        .navigationTitle("Settings")
+        .confirmationDialog("Re-analyze every workout?", isPresented: $confirmReanalyze, titleVisibility: .visible) {
+            Button("Re-analyze") { model.reanalyzeAll() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This reloads every workout from Apple Health and recomputes best efforts, zones and routes. It runs in the background.")
+        }
+    }
+}

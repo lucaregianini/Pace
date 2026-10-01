@@ -1,0 +1,43 @@
+name: Pace
+options:
+  bundleIdPrefix: com.lucar
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: YOURTEAMID
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: 2
+targets:
+  Pace:
+    type: application
+    platform: iOS
+    sources:
+      - path: Pace
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lucar.Pace
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Pace/Pace.entitlements
+        ENABLE_PREVIEWS: YES
+    info:
+      path: Pace/Info.plist
+      properties:
+        CFBundleDisplayName: Pace
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSHealthShareUsageDescription: Pace reads your workouts, routes, heart rate and running metrics from Apple Health to analyze your training. Everything stays on your iPhone.
+        NSHealthUpdateUsageDescription: Pace does not write any data to Apple Health.
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Pace/Pace.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []

@@ -1,0 +1,331 @@
+import SwiftUI
+import Observation
+
+struct Totals {
+    var count = 0
+    var distance = 0.0
+    var time = 0.0
+    var elevation = 0.0
+    var energy = 0.0
+
+    mutating func add(_ a: ActivitySummary, elevation e: Double?) {
+        count += 1
+        distance += a.distance
+        time += a.movingTime
+        elevation += e ?? 0
+        energy += a.energy ?? 0
+    }
+
+    func value(_ metric: GoalMetric) -> Double {
+        switch metric {
+        case .distance: distance
+        case .time: time
+        case .elevation: elevation
+        case .count: Double(count)
+        }
+    }
+}
+
+@Observable
+@MainActor
+final class AppModel {
+    enum Phase: Equatable { case idle, loading, loaded, failed(String) }
+
+    var user: UserData {
+        didSet {
+            Persistence.save(user, to: "user.json")
+            if oldValue.maxHR != user.maxHR || oldValue.restingHR != user.restingHR || oldValue.zoneMethod != user.zoneMethod {
+                refreshInsights()
+            }
+            if oldValue.segments != user.segments { segmentCache = [:] }
+        }
+    }
+
+    private(set) var activities: [ActivitySummary] = []
+    private(set) var analyses: [UUID: ActivityAnalysis] = [:]
+    private(set) var trends = HealthTrends()
+    private(set) var insights = Insights()
+    private(set) var phase: Phase = .idle
+    private(set) var analysisProgress: Double?
+    private(set) var analysisRemaining = 0
+
+    private var source: any ActivityDataSource
+    private var detailCache: [UUID: ActivityDetail] = [:]
+    private var detailOrder: [UUID] = []
+    private var analysisTask: Task<Void, Never>?
+    private var lastRefresh: Date?
+    @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
+    @ObservationIgnored private var heatmapCache: [String: [[CLLocationCoordinate2DWrapper]]] = [:]
+
+    init() {
+        var u = Persistence.load(UserData.self, from: "user.json") ?? UserData()
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demo") { u.useDemoData = true; u.hasOnboarded = true }
+        #if targetEnvironment(simulator)
+        if u.hasOnboarded && !u.useDemoData && !HealthKitSource.isAvailable { u.useDemoData = true }
+        #endif
+        user = u
+        source = u.useDemoData ? DemoSource() : HealthKitSource()
+        loadCaches()
+    }
+
+    private var suffix: String { user.useDemoData ? "demo" : "health" }
+
+    private func loadCaches() {
+        activities = Persistence.load([ActivitySummary].self, from: "summaries-\(suffix).json") ?? []
+        let list = Persistence.load([ActivityAnalysis].self, from: "analyses-\(suffix).json") ?? []
+        analyses = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        trends = Persistence.load(HealthTrends.self, from: "trends-\(suffix).json") ?? HealthTrends()
+        refreshInsights()
+    }
+
+    private func saveAnalyses() {
+        let valid = Set(activities.map(\.id))
+        let list = analyses.values.filter { valid.contains($0.id) }
+        Persistence.saveInBackground(Array(list), to: "analyses-\(suffix).json")
+    }
+
+    // MARK: Loading
+
+    func connectHealth() async {
+        do {
+            try await HealthKitSource().requestAuthorization()
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+        if user.useDemoData { switchSource(demo: false) }
+        user.hasOnboarded = true
+        await refresh(force: true)
+    }
+
+    func startDemo() async {
+        switchSource(demo: true)
+        user.hasOnboarded = true
+        await refresh(force: true)
+    }
+
+    func switchSource(demo: Bool) {
+        guard demo != user.useDemoData || activities.isEmpty else { return }
+        analysisTask?.cancel()
+        user.useDemoData = demo
+        source = demo ? DemoSource() : HealthKitSource()
+        detailCache = [:]
+        detailOrder = []
+        segmentCache = [:]
+        heatmapCache = [:]
+        lastRefresh = nil
+        loadCaches()
+    }
+
+    func refresh(force: Bool = false) async {
+        guard phase != .loading else { return }
+        if !force, let last = lastRefresh, Date().timeIntervalSince(last) < 120 { return }
+        phase = .loading
+        do {
+            let list = try await source.loadSummaries()
+            activities = list
+            Persistence.saveInBackground(list, to: "summaries-\(suffix).json")
+            phase = .loaded
+            lastRefresh = Date()
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+        trends = await source.loadTrends()
+        Persistence.saveInBackground(trends, to: "trends-\(suffix).json")
+        heatmapCache = [:]
+        refreshInsights()
+        startAnalysis()
+    }
+
+    func startAnalysis() {
+        analysisTask?.cancel()
+        analysisTask = Task { await runAnalysis() }
+    }
+
+    func reanalyzeAll() {
+        analyses = [:]
+        segmentCache = [:]
+        heatmapCache = [:]
+        Persistence.remove("analyses-\(suffix).json")
+        refreshInsights()
+        startAnalysis()
+    }
+
+    private func runAnalysis() async {
+        // Newest first so recent activities light up quickly.
+        let pending = activities.filter { analyses[$0.id]?.version != ActivityAnalysis.currentVersion }
+        guard !pending.isEmpty else { analysisProgress = nil; return }
+        analysisRemaining = pending.count
+        analysisProgress = 0
+        let source = self.source
+        for (i, s) in pending.enumerated() {
+            if Task.isCancelled { return }
+            let result: ActivityAnalysis
+            if let detail = try? await source.loadDetail(for: s, full: false) {
+                result = await Task.detached(priority: .utility) {
+                    Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
+                }.value
+            } else {
+                result = ActivityAnalysis(id: s.id)
+            }
+            if Task.isCancelled { return }
+            analyses[s.id] = result
+            analysisRemaining = pending.count - i - 1
+            analysisProgress = Double(i + 1) / Double(pending.count)
+            if (i + 1) % 30 == 0 {
+                saveAnalyses()
+                refreshInsights()
+            }
+        }
+        analysisProgress = nil
+        saveAnalyses()
+        segmentCache = [:]
+        heatmapCache = [:]
+        refreshInsights()
+    }
+
+    func detail(for s: ActivitySummary) async -> ActivityDetail? {
+        if let d = detailCache[s.id] { return d }
+        guard let d = try? await source.loadDetail(for: s, full: true) else { return nil }
+        detailCache[s.id] = d
+        detailOrder.append(s.id)
+        if detailOrder.count > 8 { detailCache[detailOrder.removeFirst()] = nil }
+        if analyses[s.id] == nil {
+            analyses[s.id] = Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: d)
+        }
+        return d
+    }
+
+    func refreshInsights() {
+        insights = Insights.compute(activities: activities, analyses: analyses, zones: zones)
+    }
+
+    // MARK: Heart rate settings
+
+    var ageBasedMaxHR: Double? {
+        guard let b = trends.birthDate else { return nil }
+        let age = Calendar.current.dateComponents([.year], from: b, to: Date()).year ?? 0
+        return age > 5 ? 208 - 0.7 * Double(age) : nil
+    }
+
+    var maxHR: Double {
+        if let m = user.maxHR { return m }
+        if let o = insights.observedMaxHR, o >= 160 { return o.rounded() }
+        return (ageBasedMaxHR ?? 190).rounded()
+    }
+
+    var restingHR: Double {
+        if let r = user.restingHR { return r }
+        let recent = trends.restingHR.suffix(30)
+        return recent.isEmpty ? 60 : (recent.reduce(0) { $0 + $1.value } / Double(recent.count)).rounded()
+    }
+
+    var zones: HRZones { HRZones(max: maxHR, rest: restingHR, method: user.zoneMethod) }
+
+    // MARK: Activity helpers
+
+    func activity(_ id: UUID) -> ActivitySummary? { activities.first { $0.id == id } }
+
+    func title(for a: ActivitySummary) -> String {
+        if let t = user.annotations[a.id]?.title, !t.isEmpty { return t }
+        return a.defaultTitle
+    }
+
+    func elevation(for a: ActivitySummary) -> Double? { a.elevationGain ?? analyses[a.id]?.elevationGain }
+
+    func zoneSeconds(for id: UUID) -> [Double]? {
+        guard let h = analyses[id]?.hrHistogram, !h.isEmpty else { return nil }
+        return zones.seconds(histogram: h)
+    }
+
+    var availableSports: [Sport] {
+        var counts: [Sport: Int] = [:]
+        for a in activities { counts[a.sport, default: 0] += 1 }
+        return counts.sorted { $0.value > $1.value }.map(\.key)
+    }
+
+    var primarySport: Sport { availableSports.first ?? .run }
+
+    func totals(sport: Sport?, from: Date, to: Date) -> Totals {
+        var t = Totals()
+        for a in activities where a.start >= from && a.start < to && (sport == nil || a.sport == sport) {
+            t.add(a, elevation: elevation(for: a))
+        }
+        return t
+    }
+
+    // MARK: Annotations, gear, goals
+
+    func annotation(for id: UUID) -> ActivityAnnotation { user.annotations[id] ?? ActivityAnnotation() }
+
+    func setAnnotation(_ a: ActivityAnnotation, for id: UUID) { user.annotations[id] = a }
+
+    func gear(for a: ActivitySummary) -> Gear? {
+        if let gid = user.annotations[a.id]?.gearID { return user.gear.first { $0.id == gid } }
+        return user.gear.first { !$0.isRetired && $0.defaultSports.contains(a.sport) && a.start >= $0.inUseSince }
+    }
+
+    func distance(of gear: Gear) -> Double {
+        gear.startDistance + activities.filter { self.gear(for: $0)?.id == gear.id }.reduce(0) { $0 + $1.distance }
+    }
+
+    func activities(using gear: Gear) -> [ActivitySummary] {
+        activities.filter { self.gear(for: $0)?.id == gear.id }
+    }
+
+    func progress(for goal: Goal) -> Double {
+        guard let interval = Calendar.current.dateInterval(of: goal.period.component, for: Date()) else { return 0 }
+        return totals(sport: goal.sport, from: interval.start, to: interval.end).value(goal.metric)
+    }
+
+    // MARK: Segments
+
+    func addSegment(_ s: Segment) { user.segments.append(s) }
+
+    func deleteSegment(_ id: UUID) { user.segments.removeAll { $0.id == id } }
+
+    func efforts(for segment: Segment) -> [SegmentEffort] {
+        if let cached = segmentCache[segment.id] { return cached }
+        let segTrack = SegmentMatcher.track(for: segment)
+        var out: [SegmentEffort] = []
+        for a in activities where a.sport == segment.sport {
+            guard let track = analyses[a.id]?.track, track.count > 1 else { continue }
+            for (s, e) in SegmentMatcher.matches(segment: segment, segmentTrack: segTrack, activityTrack: track) {
+                out.append(SegmentEffort(segmentID: segment.id, activityID: a.id, date: a.start.addingTimeInterval(s),
+                                         elapsed: e - s, startT: s))
+            }
+        }
+        out.sort { $0.elapsed < $1.elapsed }
+        segmentCache[segment.id] = out
+        return out
+    }
+
+    func segmentEfforts(in activityID: UUID) -> [(Segment, SegmentEffort, Int)] {
+        user.segments.flatMap { seg -> [(Segment, SegmentEffort, Int)] in
+            let all = efforts(for: seg)
+            return all.enumerated().compactMap { idx, e in e.activityID == activityID ? (seg, e, idx + 1) : nil }
+        }
+    }
+
+    // MARK: Heatmap
+
+    func heatmapLines(sport: Sport?, year: Int?) -> [[CLLocationCoordinate2DWrapper]] {
+        let key = "\(sport?.rawValue ?? "all")-\(year ?? 0)"
+        if let c = heatmapCache[key] { return c }
+        let cal = Calendar.current
+        let lines = activities.compactMap { a -> [CLLocationCoordinate2DWrapper]? in
+            guard sport == nil || a.sport == sport else { return nil }
+            if let year, cal.component(.year, from: a.start) != year { return nil }
+            guard let track = analyses[a.id]?.track, track.count > 1 else { return nil }
+            let simple = Geo.simplify(track, epsilon: 15, lat: \.lat, lon: \.lon)
+            return simple.map { CLLocationCoordinate2DWrapper(lat: $0.lat, lon: $0.lon) }
+        }
+        heatmapCache[key] = lines
+        return lines
+    }
+}
+
+struct CLLocationCoordinate2DWrapper: Hashable {
+    let lat: Double
+    let lon: Double
+}

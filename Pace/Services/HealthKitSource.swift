@@ -1,0 +1,271 @@
+import Foundation
+import HealthKit
+import CoreLocation
+
+/// Reads workouts and their samples from Apple Health. Read-only.
+actor HealthKitSource: ActivityDataSource {
+    private let store = HKHealthStore()
+    private var workouts: [UUID: HKWorkout] = [:]
+
+    static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    private static let bpm = HKUnit.count().unitDivided(by: .minute())
+
+    private static let quantityIDs: [HKQuantityTypeIdentifier] = [
+        .heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .vo2Max, .bodyMass,
+        .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports,
+        .activeEnergyBurned, .stepCount, .flightsClimbed,
+        .runningPower, .runningSpeed, .runningStrideLength, .runningVerticalOscillation, .runningGroundContactTime,
+        .cyclingPower, .cyclingCadence, .cyclingSpeed,
+    ]
+
+    func requestAuthorization() async throws {
+        guard Self.isAvailable else { throw SourceError.unavailable }
+        var read: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        if let dob = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { read.insert(dob) }
+        for id in Self.quantityIDs { read.insert(HKQuantityType(id)) }
+        try await store.requestAuthorization(toShare: [], read: read)
+    }
+
+    // MARK: Summaries
+
+    func loadSummaries() async throws -> [ActivitySummary] {
+        guard Self.isAvailable else { throw SourceError.unavailable }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.workout()],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)]
+        )
+        let results = try await descriptor.result(for: store)
+        var out: [ActivitySummary] = []
+        out.reserveCapacity(results.count)
+        for w in results where w.duration >= 60 {
+            workouts[w.uuid] = w
+            out.append(Self.summary(from: w))
+        }
+        return out
+    }
+
+    static func summary(from w: HKWorkout) -> ActivitySummary {
+        let meta = w.metadata ?? [:]
+        let sport = Sport(w.workoutActivityType)
+
+        var distance = 0.0
+        for id in [HKQuantityTypeIdentifier.distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports] {
+            if let q = w.statistics(for: HKQuantityType(id))?.sumQuantity() {
+                distance = q.doubleValue(for: .meter())
+                break
+            }
+        }
+
+        if distance == 0, let total = w.totalDistance {
+            distance = total.doubleValue(for: .meter())
+        }
+
+        let hr = w.statistics(for: HKQuantityType(.heartRate))
+        let energy = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        let powerStats = w.statistics(for: HKQuantityType(.runningPower)) ?? w.statistics(for: HKQuantityType(.cyclingPower))
+
+        var cadence: Double?
+        if let c = w.statistics(for: HKQuantityType(.cyclingCadence))?.averageQuantity() {
+            cadence = c.doubleValue(for: bpm)
+        } else if sport.usesPace, let steps = w.statistics(for: HKQuantityType(.stepCount))?.sumQuantity(), w.duration > 0 {
+            cadence = steps.doubleValue(for: .count()) / (w.duration / 60)
+        }
+
+        let indoor = (meta[HKMetadataKeyIndoorWorkout] as? NSNumber)?.boolValue ?? false
+        let elevation = (meta[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
+        let temp = (meta[HKMetadataKeyWeatherTemperature] as? HKQuantity)?.doubleValue(for: .degreeCelsius())
+        let humidity = (meta[HKMetadataKeyWeatherHumidity] as? HKQuantity).map { $0.doubleValue(for: .percent()) * 100 }
+
+        return ActivitySummary(
+            id: w.uuid, sport: sport, isIndoor: indoor,
+            start: w.startDate, end: w.endDate, movingTime: w.duration,
+            distance: distance, energy: energy, elevationGain: elevation,
+            avgHR: hr?.averageQuantity()?.doubleValue(for: bpm),
+            maxHR: hr?.maximumQuantity()?.doubleValue(for: bpm),
+            avgPower: powerStats?.averageQuantity()?.doubleValue(for: .watt()),
+            avgCadence: cadence, temperature: temp, humidity: humidity,
+            sourceName: w.sourceRevision.source.name
+        )
+    }
+
+    // MARK: Detail
+
+    private func workout(id: UUID) async throws -> HKWorkout {
+        if let w = workouts[id] { return w }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForObject(with: id))],
+            sortDescriptors: []
+        )
+        guard let w = try await descriptor.result(for: store).first else { throw SourceError.notFound }
+        workouts[id] = w
+        return w
+    }
+
+    func loadDetail(for summary: ActivitySummary, full: Bool) async throws -> ActivityDetail {
+        let w = try await workout(id: summary.id)
+        let start = w.startDate, end = w.endDate
+        let sport = summary.sport
+        let store = self.store
+
+        let distID: HKQuantityTypeIdentifier? = switch sport {
+        case .run, .walk, .hike: .distanceWalkingRunning
+        case .ride: .distanceCycling
+        case .swim: .distanceSwimming
+        case .ski: .distanceDownhillSnowSports
+        default: nil
+        }
+        let powerID: HKQuantityTypeIdentifier? = sport == .ride ? .cyclingPower : sport.usesPace ? .runningPower : nil
+
+        async let route = Self.route(for: w, store: store)
+        async let hr = Self.series(.heartRate, unit: Self.bpm, cumulative: false, interval: 5, start: start, end: end, store: store)
+        async let dist: [TimedValue] = distID == nil ? [] :
+            Self.series(distID!, unit: .meter(), cumulative: true, interval: 3, start: start, end: end, store: store)
+        async let power: [TimedValue] = powerID == nil ? [] :
+            Self.series(powerID!, unit: .watt(), cumulative: false, interval: 5, start: start, end: end, store: store)
+
+        var d = ActivityDetail()
+        d.route = await route
+        d.heartRate = await hr
+        d.distance = Self.cumulative(await dist)
+        d.power = await power
+
+        if full {
+            if sport == .ride {
+                d.cadence = await Self.series(.cyclingCadence, unit: Self.bpm, cumulative: false, interval: 5, start: start, end: end, store: store)
+            } else if sport.usesPace {
+                async let steps = Self.series(.stepCount, unit: .count(), cumulative: true, interval: 10, start: start, end: end, store: store)
+                async let stride = Self.series(.runningStrideLength, unit: .meter(), cumulative: false, interval: 10, start: start, end: end, store: store)
+                async let vo = Self.series(.runningVerticalOscillation, unit: .meterUnit(with: .centi), cumulative: false, interval: 10, start: start, end: end, store: store)
+                async let gct = Self.series(.runningGroundContactTime, unit: .secondUnit(with: .milli), cumulative: false, interval: 10, start: start, end: end, store: store)
+                d.cadence = await steps.map { TimedValue(t: $0.t, v: $0.v * 6) }.filter { $0.v > 40 }
+                d.strideLength = await stride
+                d.verticalOscillation = await vo
+                d.groundContactTime = await gct
+            }
+        }
+
+        Self.applyEvents(w, to: &d)
+        // Align GPS distance with Health's distance when the workout has no distance samples.
+        return d.finalized()
+    }
+
+    private static func applyEvents(_ w: HKWorkout, to d: inout ActivityDetail) {
+        let start = w.startDate
+        var pauseStart: Double?
+        var segments: [Lap] = []
+        var laps: [Lap] = []
+        for e in w.workoutEvents ?? [] {
+            let s = e.dateInterval.start.timeIntervalSince(start)
+            let en = e.dateInterval.end.timeIntervalSince(start)
+            switch e.type {
+            case .pause, .motionPaused:
+                if pauseStart == nil { pauseStart = s }
+            case .resume, .motionResumed:
+                if let ps = pauseStart { d.pauses.append(Lap(start: ps, end: s)); pauseStart = nil }
+            case .segment:
+                if en > s { segments.append(Lap(start: s, end: en)) }
+            case .lap:
+                if en > s { laps.append(Lap(start: s, end: en)) }
+            default:
+                break
+            }
+        }
+        if let ps = pauseStart { d.pauses.append(Lap(start: ps, end: w.endDate.timeIntervalSince(start))) }
+        let chosen = segments.count > 1 ? segments : laps
+        d.laps = chosen.sorted { $0.start < $1.start }
+    }
+
+    private static func cumulative(_ increments: [TimedValue]) -> [TimedValue] {
+        guard !increments.isEmpty else { return [] }
+        var out = [TimedValue(t: max(0, increments[0].t - 3), v: 0)]
+        var sum = 0.0
+        for inc in increments {
+            sum += inc.v
+            out.append(TimedValue(t: inc.t, v: sum))
+        }
+        return out
+    }
+
+    private static func route(for w: HKWorkout, store: HKHealthStore) async -> [RoutePoint] {
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.workoutRoute(HKQuery.predicateForObjects(from: w))],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        guard let routes = try? await descriptor.result(for: store) else { return [] }
+        var points: [RoutePoint] = []
+        for r in routes {
+            let query = HKWorkoutRouteQueryDescriptor(r)
+            do {
+                for try await loc in query.results(for: store) {
+                    guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy < 50 else { continue }
+                    points.append(RoutePoint(
+                        lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
+                        alt: loc.altitude, t: loc.timestamp.timeIntervalSince(w.startDate), d: 0
+                    ))
+                }
+            } catch {
+                continue
+            }
+        }
+        return points.sorted { $0.t < $1.t }
+    }
+
+    /// Bucketed statistics; Health de-duplicates overlapping sources (e.g. Watch + iPhone) for us.
+    private static func series(_ id: HKQuantityTypeIdentifier, unit: HKUnit, cumulative: Bool, interval: Int,
+                               start: Date, end: Date, store: HKHealthStore) async -> [TimedValue] {
+        let type = HKQuantityType(id)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: type, predicate: predicate),
+            options: cumulative ? .cumulativeSum : .discreteAverage,
+            anchorDate: start,
+            intervalComponents: DateComponents(second: interval)
+        )
+        guard let collection = try? await descriptor.result(for: store) else { return [] }
+        var out: [TimedValue] = []
+        for s in collection.statistics() {
+            let q = cumulative ? s.sumQuantity() : s.averageQuantity()
+            guard let q else { continue }
+            let t = cumulative ? s.endDate.timeIntervalSince(start) : s.startDate.timeIntervalSince(start) + Double(interval) / 2
+            out.append(TimedValue(t: t, v: q.doubleValue(for: unit)))
+        }
+        return out
+    }
+
+    // MARK: Trends
+
+    func loadTrends() async -> HealthTrends {
+        guard Self.isAvailable else { return HealthTrends() }
+        let end = Date()
+        let start = Calendar.current.date(byAdding: .year, value: -2, to: end) ?? end
+        let store = self.store
+        async let vo2 = Self.daily(.vo2Max, unit: HKUnit(from: "ml/kg*min"), start: start, end: end, store: store)
+        async let rhr = Self.daily(.restingHeartRate, unit: Self.bpm, start: start, end: end, store: store)
+        async let hrv = Self.daily(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), start: start, end: end, store: store)
+        async let weight = Self.daily(.bodyMass, unit: .gramUnit(with: .kilo), start: start, end: end, store: store)
+        var t = HealthTrends()
+        t.vo2Max = await vo2
+        t.restingHR = await rhr
+        t.hrv = await hrv
+        t.weight = await weight
+        if let comps = try? store.dateOfBirthComponents() {
+            t.birthDate = Calendar.current.date(from: comps)
+        }
+        return t
+    }
+
+    private static func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, start: Date, end: Date, store: HKHealthStore) async -> [DatedValue] {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate),
+            options: .discreteAverage,
+            anchorDate: Calendar.current.startOfDay(for: start),
+            intervalComponents: DateComponents(day: 1)
+        )
+        guard let collection = try? await descriptor.result(for: store) else { return [] }
+        return collection.statistics().compactMap { s in
+            s.averageQuantity().map { DatedValue(date: s.startDate, value: $0.doubleValue(for: unit)) }
+        }
+    }
+}
