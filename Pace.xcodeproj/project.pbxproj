@@ -43,6 +43,7 @@
 		8D5FDB1B246508DE39E06B24 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6956CDF87BE6A18244C192 /* HomeView.swift */; };
 		8E29DF4A5AD9243A5FE833E9 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D6A8F3F2558DF388A01D2E8 /* Brand.swift */; };
 		90803090AC553731C6E017E4 /* TrainingLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121EEA342C23455D2E4E0918 /* TrainingLogView.swift */; };
+		9A6F2C9895AA4F7973770694 /* Merging.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1C9076F2D8D671D7C4B6D7 /* Merging.swift */; };
 		9E28E8C600AB921F421E81B8 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02E7757580990B51A2800D0 /* Activity.swift */; };
 		9F7E8340FEE4230A9AFA37B6 /* RecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D32729ACB565D1782142E43 /* RecordsView.swift */; };
 		A1570D4C1E060A444FBEAFA3 /* ActivitySections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */; };
@@ -54,6 +55,7 @@
 		ADDFD4574000605A463B2B73 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC42A98BE42A4667B06A62B2 /* Components.swift */; };
 		B4B90D991B2DC37980BF0F57 /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD609685B1E19B10AE0DFF9D /* YouView.swift */; };
 		B5F7FE411CBDEDB338CBF0AB /* PaceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 867DBB2328578090ABDE4B8C /* PaceIntents.swift */; };
+		BDC6826D908D7FCB5CDA6696 /* MergeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A08667DAA611CCD6D156D2 /* MergeSheet.swift */; };
 		BEA67F2F7021C32F5E4F4467 /* WidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB67BFE6C56195B6B43E9B2E /* WidgetSync.swift */; };
 		C3A2A3D06188BC6951A9B922 /* TrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36B0FB87E2779BD5394B6303 /* TrainingView.swift */; };
 		CE195537E7DDDFD412540035 /* EffortTrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF86E6BFE5FD707DBF8DDDF8 /* EffortTrendChart.swift */; };
@@ -133,6 +135,7 @@
 		9090F43D0D437367DA94CD2F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		92695C20E99FB21E3B34DB5F /* Pace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pace.entitlements; sourceTree = "<group>"; };
 		94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySections.swift; sourceTree = "<group>"; };
+		97A08667DAA611CCD6D156D2 /* MergeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MergeSheet.swift; sourceTree = "<group>"; };
 		995E8ECCAC6893890303E1A2 /* Efforts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Efforts.swift; sourceTree = "<group>"; };
 		A02E7757580990B51A2800D0 /* Activity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Activity.swift; sourceTree = "<group>"; };
 		A3C3C89FE1234C3A83C6EB03 /* Insights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Insights.swift; sourceTree = "<group>"; };
@@ -146,6 +149,7 @@
 		B8ECCD197D3C81A0B6B81A1D /* RunningCalc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningCalc.swift; sourceTree = "<group>"; };
 		B93436916FB3BB167715A20E /* HealthSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSeeder.swift; sourceTree = "<group>"; };
 		BAD3093F60B317116A187B6B /* AnalysisCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisCharts.swift; sourceTree = "<group>"; };
+		BC1C9076F2D8D671D7C4B6D7 /* Merging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merging.swift; sourceTree = "<group>"; };
 		BCBD1E9A2C1F00226CF7D6F4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BE17671708B17ED2FCF6C965 /* PaceWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PaceWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BF45F0CB42C66F740901992F /* PaceWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceWidgets.swift; sourceTree = "<group>"; };
@@ -335,6 +339,7 @@
 			isa = PBXGroup;
 			children = (
 				1A2D034B9E5673F6F6344C6B /* AppModel.swift */,
+				BC1C9076F2D8D671D7C4B6D7 /* Merging.swift */,
 				AB67BFE6C56195B6B43E9B2E /* WidgetSync.swift */,
 			);
 			path = Store;
@@ -384,6 +389,7 @@
 				19C8F54B3D1AFBE26022DD0D /* ActivitySheets.swift */,
 				BAD3093F60B317116A187B6B /* AnalysisCharts.swift */,
 				6507510C64FAA8DA59C192C4 /* InsightCards.swift */,
+				97A08667DAA611CCD6D156D2 /* MergeSheet.swift */,
 				E4F7432D9FA4E2A3E0FF35F2 /* RideCards.swift */,
 				5DF5FFF7A8E87CF6B9588613 /* RouteMaps.swift */,
 				010B5645EDC9E0AC060F32ED /* RunAnalysisView.swift */,
@@ -529,6 +535,8 @@
 				2327CDDAD3C488E913A7A0BA /* Insights.swift in Sources */,
 				1158C4D112199A8FC02C6F55 /* MapsView.swift in Sources */,
 				8B5D46E674015564D122F548 /* Matching.swift in Sources */,
+				BDC6826D908D7FCB5CDA6696 /* MergeSheet.swift in Sources */,
+				9A6F2C9895AA4F7973770694 /* Merging.swift in Sources */,
 				89B01FECE2212016147D7D53 /* OnboardingView.swift in Sources */,
 				61768FEFD611FD90F56AA2F9 /* PaceApp.swift in Sources */,
 				1ACCE4E70E2A7FD3B3EC178F /* PaceIntents.swift in Sources */,
@@ -602,7 +610,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -698,7 +706,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

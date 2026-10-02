@@ -23,6 +23,7 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 
 **Activities**
 - Feed of every workout (runs, rides, walks, hikes, swims, strength, HIIT, yoga…) with map snapshots, Relative Effort and PR badges
+- **Merge workouts**: accidentally ended instead of pausing? Merge the pieces into one activity. Distance, time, pace and averages are recalculated; routes, charts, splits and best efforts are joined; each piece shows as a lap. Apple Health isn't modified, and you can unmerge anytime.
 - Search by title or notes, filter by sport, edit titles, notes, perceived exertion (RPE), gear and tags (Race, Long Run, Workout…)
 - This-week summary with a daily chart and goal ring
 

@@ -139,6 +139,7 @@ struct UserData: Codable {
     var segments: [Segment] = []
     var plan: TrainingPlan?
     var ftp: Double?
+    var merges: [ActivityMerge] = []
 
     init() {}
 
@@ -160,5 +161,6 @@ struct UserData: Codable {
         segments = (try? c.decodeIfPresent([Segment].self, forKey: .segments)) ?? []
         plan = try? c.decodeIfPresent(TrainingPlan.self, forKey: .plan)
         ftp = try? c.decodeIfPresent(Double.self, forKey: .ftp)
+        merges = (try? c.decodeIfPresent([ActivityMerge].self, forKey: .merges)) ?? []
     }
 }

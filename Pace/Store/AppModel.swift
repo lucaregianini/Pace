@@ -42,6 +42,8 @@ final class AppModel {
     }
 
     private(set) var activities: [ActivitySummary] = []
+    /// Workouts exactly as stored in Apple Health (before user merges are applied).
+    private(set) var rawActivities: [ActivitySummary] = []
     private(set) var analyses: [UUID: ActivityAnalysis] = [:]
     private(set) var trends = HealthTrends()
     private(set) var insights = Insights()
@@ -72,7 +74,8 @@ final class AppModel {
     private var suffix: String { user.useDemoData ? "demo" : "health" }
 
     private func loadCaches() {
-        activities = Persistence.load([ActivitySummary].self, from: "summaries-\(suffix).json") ?? []
+        rawActivities = Persistence.load([ActivitySummary].self, from: "summaries-\(suffix).json") ?? []
+        activities = MergeEngine.apply(rawActivities, merges: user.merges)
         let list = Persistence.load([ActivityAnalysis].self, from: "analyses-\(suffix).json") ?? []
         analyses = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         trends = Persistence.load(HealthTrends.self, from: "trends-\(suffix).json") ?? HealthTrends()
@@ -80,7 +83,7 @@ final class AppModel {
     }
 
     private func saveAnalyses() {
-        let valid = Set(activities.map(\.id))
+        let valid = Set(activities.map(\.id)).union(rawActivities.map(\.id))
         let list = analyses.values.filter { valid.contains($0.id) }
         Persistence.saveInBackground(Array(list), to: "analyses-\(suffix).json")
     }
@@ -123,7 +126,8 @@ final class AppModel {
         phase = .loading
         do {
             let list = try await source.loadSummaries()
-            activities = list
+            rawActivities = list
+            activities = MergeEngine.apply(list, merges: user.merges)
             Persistence.saveInBackground(list, to: "summaries-\(suffix).json")
             phase = .loaded
             lastRefresh = Date()
@@ -159,12 +163,14 @@ final class AppModel {
         analysisRemaining = pending.count
         analysisProgress = 0
         let source = self.source
+        var partsMap: [UUID: [ActivitySummary]] = [:]
+        for s in pending { if let p = mergeParts(for: s.id) { partsMap[s.id] = p } }
         var queue = pending.makeIterator()
         var done = 0
         // Several workouts in parallel: Health queries and math overlap, ~3–4× faster than one at a time.
         await withTaskGroup(of: ActivityAnalysis.self) { group in
             for _ in 0..<4 {
-                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, source: source) } }
+                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, parts: partsMap[s.id], source: source) } }
             }
             for await result in group {
                 if Task.isCancelled { group.cancelAll(); return }
@@ -176,7 +182,7 @@ final class AppModel {
                     saveAnalyses()
                     refreshInsights()
                 }
-                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, source: source) } }
+                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, parts: partsMap[s.id], source: source) } }
             }
         }
         if Task.isCancelled { return }
@@ -187,14 +193,32 @@ final class AppModel {
         refreshInsights()
     }
 
-    nonisolated private static func analyzeOne(_ s: ActivitySummary, source: any ActivityDataSource) async -> ActivityAnalysis {
-        guard let detail = try? await source.loadDetail(for: s, full: false) else { return ActivityAnalysis(id: s.id) }
+    nonisolated private static func analyzeOne(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource) async -> ActivityAnalysis {
+        guard let detail = await loadDetail(s, parts: parts, source: source, full: false) else { return ActivityAnalysis(id: s.id) }
         return Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
+    }
+
+    /// Loads a workout's samples; merged activities are stitched together from their parts.
+    nonisolated private static func loadDetail(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource, full: Bool) async -> ActivityDetail? {
+        guard let parts, parts.count > 1 else { return try? await source.loadDetail(for: s, full: full) }
+        var loaded: [(ActivitySummary, ActivityDetail)] = []
+        for p in parts {
+            if let d = try? await source.loadDetail(for: p, full: full) { loaded.append((p, d)) }
+        }
+        return loaded.isEmpty ? nil : MergeEngine.combine(loaded, start: s.start)
+    }
+
+    /// Re-applies merges after they change.
+    func rebuildActivities() {
+        activities = MergeEngine.apply(rawActivities, merges: user.merges)
+        segmentCache = [:]
+        heatmapCache = [:]
+        refreshInsights()
     }
 
     func detail(for s: ActivitySummary) async -> ActivityDetail? {
         if let d = detailCache[s.id] { return d }
-        guard let d = try? await source.loadDetail(for: s, full: true) else { return nil }
+        guard let d = await Self.loadDetail(s, parts: mergeParts(for: s.id), source: source, full: true) else { return nil }
         detailCache[s.id] = d
         detailOrder.append(s.id)
         if detailOrder.count > 8 { detailCache[detailOrder.removeFirst()] = nil }

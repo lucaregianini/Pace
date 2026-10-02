@@ -11,6 +11,9 @@ struct ActivityDetailView: View {
     @State private var showShare = false
     @State private var showSegment = false
     @State private var showFullMap = false
+    @State private var showMerge = false
+    @State private var confirmUnmerge = false
+    @Environment(\.dismiss) private var dismissDetail
 
     var body: some View {
         let a = activity
@@ -89,6 +92,10 @@ struct ActivityDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Edit Activity", systemImage: "pencil") { showEdit = true }
+                    Button("Merge with Another Workout", systemImage: "arrow.triangle.merge") { showMerge = true }
+                    if model.mergeRecord(for: a.id) != nil {
+                        Button("Unmerge", systemImage: "arrow.triangle.branch", role: .destructive) { confirmUnmerge = true }
+                    }
                     Button("Export GPX", systemImage: "doc.badge.arrow.up") { showShare = true }
                         .disabled(detail == nil)
                     if detail?.hasRoute == true && a.sport.tracksDistance {
@@ -100,6 +107,19 @@ struct ActivityDetailView: View {
             }
         }
         .sheet(isPresented: $showEdit) { EditActivityView(activity: a) }
+        .sheet(isPresented: $showMerge) {
+            MergeActivitySheet(activity: a) { id in
+                dismissDetail()
+                model.openActivity(id)
+            }
+        }
+        .confirmationDialog("Split this back into separate workouts?", isPresented: $confirmUnmerge, titleVisibility: .visible) {
+            Button("Unmerge", role: .destructive) {
+                model.unmerge(a)
+                dismissDetail()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(isPresented: $showShare) {
             if let detail { ExportActivityView(activity: a, detail: detail) }
         }
@@ -128,6 +148,11 @@ struct ActivityDetailView: View {
                     Text(model.title(for: a))
                         .font(.title2.weight(.bold))
                 }
+            }
+            if let parts = model.mergeParts(for: a.id) {
+                Label("Merged from \(parts.count) workouts", systemImage: "arrow.triangle.merge")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.brand)
             }
             if let notes = note.notes, !notes.isEmpty {
                 Text(notes).font(.body)
