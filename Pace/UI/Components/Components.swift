@@ -190,7 +190,7 @@ struct AnalysisStatusView: View {
     }
 }
 
-/// Draws a GPS track scaled into its frame (used for share cards and placeholders).
+/// Draws a GPS track scaled into its frame (used for placeholders).
 struct RouteShape: Shape {
     let points: [CLLocationCoordinate2DWrapper]
 

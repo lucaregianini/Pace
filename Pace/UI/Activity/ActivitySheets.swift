@@ -92,133 +92,45 @@ struct EditActivityView: View {
     }
 }
 
-// MARK: Share
+// MARK: Export
 
-struct ShareCardView: View {
-    let title: String
-    let date: Date
-    let sport: Sport
-    let stats: [(String, String)]
-    let route: [CLLocationCoordinate2DWrapper]
-
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.10, green: 0.10, blue: 0.13), Color(red: 0.04, green: 0.04, blue: 0.06)],
-                           startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Image(systemName: sport.symbol)
-                    Text(date.formatted(date: .abbreviated, time: .omitted))
-                    Spacer()
-                    Text("PACE").font(.system(size: 13, weight: .heavy, design: .rounded)).tracking(2)
-                        .foregroundStyle(Color.brand)
-                }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
-                Text(title)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                if route.count > 1 {
-                    ZStack {
-                        RouteShape(points: route)
-                            .stroke(Color.brand.opacity(0.35), style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
-                            .blur(radius: 8)
-                        RouteShape(points: route)
-                            .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    Spacer()
-                    Image(systemName: sport.symbol)
-                        .font(.system(size: 120, weight: .bold))
-                        .foregroundStyle(Color.brand.gradient)
-                        .frame(maxWidth: .infinity)
-                    Spacer()
-                }
-                HStack(alignment: .top) {
-                    ForEach(Array(stats.prefix(3).enumerated()), id: \.offset) { _, s in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.0.uppercased()).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
-                            Text(s.1).font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                .minimumScaleFactor(0.6).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-            .padding(26)
-        }
-        .frame(width: 360, height: 450)
-    }
-}
-
-struct ShareActivityView: View {
+/// Private data export (GPX file) — no social sharing or posting.
+struct ExportActivityView: View {
     let activity: ActivitySummary
     let detail: ActivityDetail
     @Environment(AppModel.self) private var model
-    @Environment(\.fmt) private var fmt
     @Environment(\.dismiss) private var dismiss
-    @State private var image: UIImage?
     @State private var gpxURL: URL?
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    card
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
-                        .padding(.top, 8)
-                    if let image {
-                        ShareLink(item: Image(uiImage: image), preview: SharePreview(model.title(for: activity), image: Image(uiImage: image))) {
-                            Label("Share Image", systemImage: "photo")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 14))
+            VStack(spacing: 18) {
+                Image(systemName: "doc.badge.arrow.up")
+                    .font(.system(size: 52))
+                    .foregroundStyle(Color.brand)
+                    .padding(.top, 24)
+                Text("Export GPX").font(.title2.weight(.bold))
+                Text("Saves this activity's route, elevation, timestamps and heart rate as a GPX file — for your own backups or to open in other tools.")
+                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if let gpxURL {
+                    ShareLink(item: gpxURL) {
+                        Label("Save GPX File", systemImage: "square.and.arrow.down")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 50)
                     }
-                    if let gpxURL {
-                        ShareLink(item: gpxURL) {
-                            Label("Export GPX", systemImage: "square.and.arrow.up")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.roundedRectangle(radius: 14))
-                        Text("GPX files include your route, elevation, timestamps and heart rate, and open in any training platform.")
-                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 14))
+                } else {
+                    ProgressView()
                 }
-                .padding(20)
+                Spacer()
             }
-            .navigationTitle("Share")
+            .padding(24)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .task {
-                let renderer = ImageRenderer(content: card)
-                renderer.scale = 3
-                image = renderer.uiImage
-                gpxURL = GPXExporter.write(title: model.title(for: activity), activity: activity, detail: detail)
-            }
+            .task { gpxURL = GPXExporter.write(title: model.title(for: activity), activity: activity, detail: detail) }
         }
-    }
-
-    private var card: ShareCardView {
-        let a = activity
-        var stats: [(String, String)] = []
-        if a.hasDistance {
-            stats.append(("Distance", fmt.distanceWithUnit(a.distance)))
-            let ps = fmt.paceOrSpeed(a.avgSpeed, sport: a.sport)
-            stats.append((fmt.paceOrSpeedLabel(a.sport), ps.0 + ps.1))
-        }
-        stats.append(("Time", fmt.duration(a.movingTime)))
-        if let hr = a.avgHR { stats.append(("Avg HR", "\(Int(hr)) bpm")) }
-        let route = Geo.simplify(detail.route, epsilon: 3, lat: \.lat, lon: \.lon).map { CLLocationCoordinate2DWrapper(lat: $0.lat, lon: $0.lon) }
-        return ShareCardView(title: model.title(for: a), date: a.start, sport: a.sport, stats: stats,
-                             route: a.isIndoor ? [] : route)
+        .presentationDetents([.medium])
     }
 }
 

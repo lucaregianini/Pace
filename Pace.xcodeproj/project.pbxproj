@@ -40,7 +40,9 @@
 		B4B90D991B2DC37980BF0F57 /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD609685B1E19B10AE0DFF9D /* YouView.swift */; };
 		C3A2A3D06188BC6951A9B922 /* TrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36B0FB87E2779BD5394B6303 /* TrainingView.swift */; };
 		CE195537E7DDDFD412540035 /* EffortTrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF86E6BFE5FD707DBF8DDDF8 /* EffortTrendChart.swift */; };
+		D39F210E274069D1696A0131 /* RunAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 010B5645EDC9E0AC060F32ED /* RunAnalysisView.swift */; };
 		D853187D2C7B6FE8D1D3ED7C /* ActivityCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C353B775B8E0B62FBB3C65C4 /* ActivityCard.swift */; };
+		DD5322FA76600364620DED3B /* RunAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B6E11492F41CE7CA6559115 /* RunAnalysis.swift */; };
 		E30CC7B56D65740EB433CD04 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */; };
 		E8E45C35B325DAF9B1141E7B /* Analyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D56F6985A1D4BCBF4451592F /* Analyzer.swift */; };
 		E930D9D909CDD317B9FAE9FC /* SeriesMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 344A629EA4CE5A5E08886EE7 /* SeriesMath.swift */; };
@@ -50,6 +52,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		010B5645EDC9E0AC060F32ED /* RunAnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunAnalysisView.swift; sourceTree = "<group>"; };
 		0749D81F42E32FBA5EFD321B /* MapsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapsView.swift; sourceTree = "<group>"; };
 		121EEA342C23455D2E4E0918 /* TrainingLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingLogView.swift; sourceTree = "<group>"; };
 		19C8F54B3D1AFBE26022DD0D /* ActivitySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySheets.swift; sourceTree = "<group>"; };
@@ -71,6 +74,7 @@
 		6507510C64FAA8DA59C192C4 /* InsightCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCards.swift; sourceTree = "<group>"; };
 		68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityInsights.swift; sourceTree = "<group>"; };
 		75C7EA031B3B58F332CF5DEB /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
+		8B6E11492F41CE7CA6559115 /* RunAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunAnalysis.swift; sourceTree = "<group>"; };
 		92695C20E99FB21E3B34DB5F /* Pace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pace.entitlements; sourceTree = "<group>"; };
 		94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySections.swift; sourceTree = "<group>"; };
 		995E8ECCAC6893890303E1A2 /* Efforts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Efforts.swift; sourceTree = "<group>"; };
@@ -106,6 +110,7 @@
 				25742850455A5466693D44C7 /* HRZones.swift */,
 				A3C3C89FE1234C3A83C6EB03 /* Insights.swift */,
 				31D094298FDC04B1AA466D09 /* Matching.swift */,
+				8B6E11492F41CE7CA6559115 /* RunAnalysis.swift */,
 				B8ECCD197D3C81A0B6B81A1D /* RunningCalc.swift */,
 				344A629EA4CE5A5E08886EE7 /* SeriesMath.swift */,
 			);
@@ -269,6 +274,7 @@
 				BAD3093F60B317116A187B6B /* AnalysisCharts.swift */,
 				6507510C64FAA8DA59C192C4 /* InsightCards.swift */,
 				5DF5FFF7A8E87CF6B9588613 /* RouteMaps.swift */,
+				010B5645EDC9E0AC060F32ED /* RunAnalysisView.swift */,
 			);
 			path = Activity;
 			sourceTree = "<group>";
@@ -376,6 +382,8 @@
 				9F7E8340FEE4230A9AFA37B6 /* RecordsView.swift in Sources */,
 				AB1CF65F8164ECC8F0937099 /* RouteMaps.swift in Sources */,
 				8C878099BA8980C1778AEFCA /* RouteSnapshot.swift in Sources */,
+				DD5322FA76600364620DED3B /* RunAnalysis.swift in Sources */,
+				D39F210E274069D1696A0131 /* RunAnalysisView.swift in Sources */,
 				F54ED524FBD9A0CA878EA54C /* RunningCalc.swift in Sources */,
 				E930D9D909CDD317B9FAE9FC /* SeriesMath.swift in Sources */,
 				4468C35C67ADF8EB32279867 /* Sport.swift in Sources */,
@@ -424,7 +432,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -503,7 +511,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

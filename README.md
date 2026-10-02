@@ -35,7 +35,13 @@ A personal, free alternative to Strava's subscription analysis. Pace reads every
 - **Power curve** compared with your all-time best
 - **Segments**: create one from any section of a route; Pace finds every past and future pass and keeps a leaderboard
 - **Matched activities**: every time you ran the same route, with a trend chart
-- **Share card** image and **GPX export** (route, elevation, time, HR)
+- **GPX export** of your own data (route, elevation, time, HR). There's no social sharing or posting; Pace is just for you
+
+**Full Run Analysis** (every run, from the activity page)
+- **Charts**: pace, heart rate, elevation, grade, cadence, power, stride length, vertical oscillation and ground contact time, all scrubbed together, with a live position marker on the map
+- **Splits**: split-pace chart with GAP; a detailed split table (time, pace, GAP, avg/max HR, climb and descent, cadence, stride, power); auto-detected **intervals** with rep consistency; **climbs** with grade and VAM; watch laps
+- **Form**: running dynamics scored against benchmark bands (cadence, ground contact, vertical oscillation, vertical ratio); stride and power (normalized power, W/kg, running effectiveness); form changes from the first to the last third; cadence vs. pace
+- **Efficiency**: efficiency factor, aerobic decoupling and its trend, pace vs. HR drift scatter, pace and HR distributions, estimated training effect and load focus, the run's VDOT and race equivalents, comparison with your similar runs from the last 90 days
 
 **Training**
 - Training status (Fresh, Maintaining, Productive, Overreaching)

@@ -42,6 +42,9 @@ struct ActivityDetailView: View {
                 ActivityStatsGrid(activity: a, detail: detail)
 
                 if let detail {
+                    if a.sport.usesPace, detail.distance.count > 1 {
+                        RunAnalysisLinkCard(activity: a, detail: detail)
+                    }
                     ActivityInsightsCard(activity: a, detail: detail)
                     if let zones = model.zoneSeconds(for: a.id), zones.reduce(0, +) > 60 {
                         EffortZonesCard(activity: a, zoneSeconds: zones)
@@ -78,7 +81,7 @@ struct ActivityDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Edit Activity", systemImage: "pencil") { showEdit = true }
-                    Button("Share", systemImage: "square.and.arrow.up") { showShare = true }
+                    Button("Export GPX", systemImage: "doc.badge.arrow.up") { showShare = true }
                         .disabled(detail == nil)
                     if detail?.hasRoute == true && a.sport.tracksDistance {
                         Button("Create Segment", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { showSegment = true }
@@ -90,7 +93,7 @@ struct ActivityDetailView: View {
         }
         .sheet(isPresented: $showEdit) { EditActivityView(activity: a) }
         .sheet(isPresented: $showShare) {
-            if let detail { ShareActivityView(activity: a, detail: detail) }
+            if let detail { ExportActivityView(activity: a, detail: detail) }
         }
         .sheet(isPresented: $showSegment) {
             if let detail { CreateSegmentView(activity: a, detail: detail) }
