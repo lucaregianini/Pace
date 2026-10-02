@@ -15,6 +15,10 @@ A personal, free alternative to Strava's subscription analysis. Pace reads every
    The script bumps the build number, builds, installs, launches and checks the installed build.
 4. In the app, tap **Connect Apple Health**, then **Turn On All** › **Allow**. Pace imports your whole workout history and analyzes it in the background; a progress card shows how far it has got.
 
+## TestFlight
+
+See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a signed App Store build, and `./testflight.sh --upload` sends it to TestFlight.
+
 ## Features
 
 **Activities**

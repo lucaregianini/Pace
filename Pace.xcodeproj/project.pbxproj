@@ -15,6 +15,7 @@
 		3FD74B89F5006274C99D682F /* HealthSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93436916FB3BB167715A20E /* HealthSeeder.swift */; };
 		40E1F4BDD1D0FC2DCA1A147F /* AnalysisCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAD3093F60B317116A187B6B /* AnalysisCharts.swift */; };
 		4468C35C67ADF8EB32279867 /* Sport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C264AB42D79F2842153C8C /* Sport.swift */; };
+		47E01118171F5936682E0945 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9090F43D0D437367DA94CD2F /* PrivacyInfo.xcprivacy */; };
 		4D4C17C9867754FD681006F7 /* InsightCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6507510C64FAA8DA59C192C4 /* InsightCards.swift */; };
 		4ECD568E0E1BF8EB4E192CC0 /* HealthKitSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B78563B98F95B28EC644FA /* HealthKitSource.swift */; };
 		60D9CE21C6748EC13665DFCC /* UserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C7EA031B3B58F332CF5DEB /* UserData.swift */; };
@@ -75,6 +76,7 @@
 		68DE0EF1E3CC027482B83038 /* ActivityInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityInsights.swift; sourceTree = "<group>"; };
 		75C7EA031B3B58F332CF5DEB /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
 		8B6E11492F41CE7CA6559115 /* RunAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunAnalysis.swift; sourceTree = "<group>"; };
+		9090F43D0D437367DA94CD2F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		92695C20E99FB21E3B34DB5F /* Pace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pace.entitlements; sourceTree = "<group>"; };
 		94BF29E625CBD6C67A9F4D94 /* ActivitySections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySections.swift; sourceTree = "<group>"; };
 		995E8ECCAC6893890303E1A2 /* Efforts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Efforts.swift; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				BCBD1E9A2C1F00226CF7D6F4 /* Assets.xcassets */,
 				46ED58A28B9B277C0CBBF5A2 /* Info.plist */,
 				92695C20E99FB21E3B34DB5F /* Pace.entitlements */,
+				9090F43D0D437367DA94CD2F /* PrivacyInfo.xcprivacy */,
 				0175000ED5AAD021AE6E266E /* Analytics */,
 				7B410AFE168440A8C9221BC9 /* App */,
 				51B94CC97F6D5014057AD1B5 /* Models */,
@@ -340,6 +343,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A82CCAEC007DBBBA24C34937 /* Assets.xcassets in Resources */,
+				47E01118171F5936682E0945 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -432,7 +436,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -511,7 +515,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
