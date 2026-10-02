@@ -42,7 +42,7 @@ struct PlanSummaryCard: View {
         let adherence = Coach.adherence(plan, model: model)
         let daysToRace = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: plan.raceDate).day ?? 0
         return VStack(alignment: .leading, spacing: 12) {
-            NavigationLink { PlanView() } label: {
+            NavigationLink(value: Route.plan) {
                 HStack(spacing: 12) {
                     WorkoutKindBadge(kind: .race, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
@@ -79,7 +79,7 @@ struct PlanDayRow: View {
         let done = Coach.completedRun(for: workout, model: model)
         let isPast = workout.date < cal.startOfDay(for: Date())
         let isToday = cal.isDateInToday(workout.date)
-        NavigationLink { PlannedWorkoutView(workout: workout) } label: {
+        NavigationLink(value: Route.plannedWorkout(workout)) {
             HStack(spacing: 12) {
                 VStack(spacing: 0) {
                     Text(workout.date.formatted(.dateTime.weekday(.abbreviated))).font(.caption2.weight(.semibold))

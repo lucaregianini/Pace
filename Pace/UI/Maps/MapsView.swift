@@ -60,7 +60,7 @@ struct MapsView: View {
                             Text("\(lines.count) activities mapped").font(.footnote).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        NavigationLink { SegmentsListView() } label: {
+                        NavigationLink(value: Route.segments) {
                             Label("Segments", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14)

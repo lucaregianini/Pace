@@ -32,7 +32,7 @@ struct RecordsView: View {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
                     if let est = VDOTEstimate.current(model) {
-                        NavigationLink { RacePredictorView() } label: { RacePredictorCard(estimate: est) }
+                        NavigationLink(value: Route.racePredictor) { RacePredictorCard(estimate: est) }
                             .buttonStyle(.pressable)
                     }
                     EffortListCard(sport: .run, title: "Running Best Efforts")
@@ -146,7 +146,7 @@ struct EffortListCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 CardHeader(title, subtitle: "Fastest times found anywhere in your activities")
                 ForEach(rows, id: \.0.id) { def, best in
-                    NavigationLink { BestEffortHistoryView(effort: def, sport: sport) } label: {
+                    NavigationLink(value: Route.bestEffort(def, sport)) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(def.name).font(.subheadline.weight(.semibold))
@@ -209,7 +209,7 @@ struct BestEffortHistoryView: View {
                                     Group {
                                         if i < 3 { RankBadge(rank: i + 1) } else { Text("\(i + 1)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
                                     }
-                                    .frame(width: 48, alignment: .leading)
+                                    .frame(minWidth: 56, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(model.title(for: a)).font(.subheadline).lineLimit(1)
                                         Text(e.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)

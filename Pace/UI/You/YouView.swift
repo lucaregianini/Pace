@@ -62,18 +62,18 @@ struct YouView: View {
                 }
 
                 Section {
-                    NavigationLink { YearInSportView() } label: { Label("Year in Sport", systemImage: "sparkles") }
-                    NavigationLink { TrainingLogView() } label: { Label("Training Log", systemImage: "calendar") }
-                    NavigationLink { SegmentsListView() } label: { Label("Segments", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-                    NavigationLink { GoalsView() } label: { Label("Goals", systemImage: "target") }
-                    NavigationLink { GearListView() } label: { Label("Gear", systemImage: "shoeprints.fill") }
+                    NavigationLink(value: Route.yearInSport) { Label("Year in Sport", systemImage: "sparkles") }
+                    NavigationLink(value: Route.trainingLog) { Label("Training Log", systemImage: "calendar") }
+                    NavigationLink(value: Route.segments) { Label("Segments", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                    NavigationLink(value: Route.goals) { Label("Goals", systemImage: "target") }
+                    NavigationLink(value: Route.gear) { Label("Gear", systemImage: "shoeprints.fill") }
                 }
 
             }
             .navigationTitle("You")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView() } label: {
+                    NavigationLink(value: Route.settings) {
                         Label("Settings", systemImage: "gearshape")
                     }
                 }

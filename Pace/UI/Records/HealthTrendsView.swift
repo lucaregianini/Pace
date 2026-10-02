@@ -77,7 +77,7 @@ struct HealthTrendsCard: View {
                 CardHeader("Health Trends", subtitle: "From Apple Health")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                     ForEach(kinds) { k in
-                        NavigationLink { HealthTrendDetailView(kind: k) } label: { TrendTile(kind: k, values: k.values(model.trends)) }
+                        NavigationLink(value: Route.healthTrend(k)) { TrendTile(kind: k, values: k.values(model.trends)) }
                             .buttonStyle(.pressable)
                     }
                 }

@@ -159,6 +159,8 @@ struct RankBadge: View {
             Image(systemName: "trophy.fill")
             Text(rank == 1 ? "PR" : rank == 2 ? "2nd" : "3rd")
         }
+        .lineLimit(1)
+        .fixedSize()
         .font(.caption2.weight(.bold))
         .foregroundStyle(rank == 3 ? Color.white : Color.black.opacity(0.78))
         .padding(.horizontal, 7)
@@ -262,11 +264,37 @@ struct RouteShape: Shape {
     }
 }
 
+/// Value-based destinations for screens pushed inside a tab's stack. Every push uses a value so
+/// SwiftUI keeps one consistent path; mixing view-based links with value links pops screens unexpectedly.
+enum Route: Hashable {
+    case bestEffort(EffortDefinition, Sport)
+    case racePredictor
+    case healthTrend(TrendKind)
+    case trainingLog, goals, segments, yearInSport, gear, settings
+    case plan
+    case plannedWorkout(PlannedWorkout)
+}
+
 struct ActivityDestinations: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationDestination(for: ActivitySummary.self) { ActivityDetailView(activity: $0) }
             .navigationDestination(for: Segment.self) { SegmentDetailView(segment: $0) }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .bestEffort(let effort, let sport): BestEffortHistoryView(effort: effort, sport: sport)
+                case .racePredictor: RacePredictorView()
+                case .healthTrend(let kind): HealthTrendDetailView(kind: kind)
+                case .trainingLog: TrainingLogView()
+                case .goals: GoalsView()
+                case .segments: SegmentsListView()
+                case .yearInSport: YearInSportView()
+                case .gear: GearListView()
+                case .settings: SettingsView()
+                case .plan: PlanView()
+                case .plannedWorkout(let w): PlannedWorkoutView(workout: w)
+                }
+            }
     }
 }
 

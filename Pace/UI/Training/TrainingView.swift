@@ -15,7 +15,7 @@ struct TrainingView: View {
                     FitnessCard()
                     WeeklyVolumeCard()
                     YearProgressCard()
-                    NavigationLink { TrainingLogView() } label: { TrainingLogPreview() }
+                    NavigationLink(value: Route.trainingLog) { TrainingLogPreview() }
                         .buttonStyle(.pressable)
                     StreaksCard()
                     GoalsSummaryCard()
@@ -347,13 +347,13 @@ struct GoalsSummaryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             CardHeader(title: "Goals") {
-                NavigationLink("Manage") { GoalsView() }
+                NavigationLink("Manage", value: Route.goals)
                     .font(.subheadline.weight(.semibold))
             }
             if model.user.goals.isEmpty {
                 Text("Set weekly, monthly or yearly targets for distance, time, elevation or number of workouts.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                NavigationLink { GoalsView() } label: {
+                NavigationLink(value: Route.goals) {
                     Label("Set a Goal", systemImage: "target")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
