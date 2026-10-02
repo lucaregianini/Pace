@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var filter: Sport?
     @State private var search = ""
+    @State private var path = NavigationPath()
 
     private var filtered: [ActivitySummary] {
         model.activities.filter { a in
@@ -15,7 +16,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(spacing: 16) {
                     AnalysisStatusView()
@@ -27,20 +28,22 @@ struct HomeView: View {
                         if model.phase == .loading {
                             ProgressView("Importing workouts…").padding(.vertical, 60)
                         } else {
-                            EmptyStateView(
-                                symbol: "figure.run.circle",
-                                title: search.isEmpty ? "No Activities Yet" : "No Matches",
-                                message: search.isEmpty
-                                    ? "Record a workout with Apple Watch or the Fitness app and it will appear here automatically. If you have workouts already, check Pace's access in Settings › Health › Data Access & Devices."
-                                    : "Try a different search."
-                            )
+                            if search.isEmpty {
+                                ContentUnavailableView("No Activities Yet", systemImage: "figure.run.circle",
+                                                       description: Text("Record a workout with Apple Watch or the Fitness app and it appears here automatically. If you already have workouts, check Pace's access in Settings › Health › Data Access & Devices."))
+                                    .padding(.vertical, 24)
+                            } else {
+                                ContentUnavailableView.search(text: search)
+                            }
                         }
                     }
                     ForEach(filtered) { a in
                         NavigationLink(value: a) {
                             ActivityCard(activity: a)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Opens activity details")
                     }
                 }
                 .padding(.horizontal, 16)
@@ -48,9 +51,22 @@ struct HomeView: View {
             }
             .background(Color.pageBackground)
             .navigationTitle("Activities")
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search titles and notes")
+            .searchable(text: $search, prompt: "Search titles and notes")
             .refreshable { await model.refresh(force: true) }
             .activityDestinations()
+            .onChange(of: model.pendingActivityID, initial: true) { _, id in
+                guard let id, let a = model.activity(id) else { return }
+                path = NavigationPath()
+                path.append(a)
+                model.pendingActivityID = nil
+            }
+            .onChange(of: model.activities.count) { _, _ in
+                // A deep link may arrive before workouts have loaded.
+                if let id = model.pendingActivityID, let a = model.activity(id) {
+                    path.append(a)
+                    model.pendingActivityID = nil
+                }
+            }
         }
     }
 }
@@ -85,7 +101,7 @@ struct WeekSnapshotCard: View {
                     GoalRing(progress: model.progress(for: goal) / max(goal.target, 1), size: 44, lineWidth: 6)
                 }
             }
-            HStack(spacing: 8) {
+            StatRow(spacing: 8) {
                 StatTile(label: "Distance", value: fmt.distance(now.distance, decimals: 1), unit: fmt.distLabel)
                 StatTile(label: "Time", value: fmt.durationShort(now.time))
                 StatTile(label: "Elevation", value: fmt.elevation(now.elevation), unit: fmt.elevLabel)
@@ -103,7 +119,9 @@ struct WeekSnapshotCard: View {
             }
             .chartYAxis(.hidden)
             .frame(height: 70)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Minutes of training per day this week")
+            .accessibilityValue(days.map { "\($0.0.formatted(.dateTime.weekday(.wide))) \(Int($0.1)) minutes" }.joined(separator: ", "))
         }
         .card()
         .accessibilityElement(children: .contain)
@@ -131,10 +149,14 @@ struct GoalRing: View {
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(Int((progress * 100).rounded()))%")
-                .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
+                .font(.caption2.weight(.bold)).fontDesign(.rounded)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .padding(lineWidth)
                 .monospacedDigit()
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Goal \(Int(progress * 100)) percent complete")
     }
 }

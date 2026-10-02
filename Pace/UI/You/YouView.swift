@@ -14,11 +14,17 @@ struct YouView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 14) {
-                            Text(String(model.user.athleteName.prefix(1)).uppercased())
-                                .font(.title.weight(.bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 64, height: 64)
-                                .background(Color.brand.gradient, in: Circle())
+                            Group {
+                                if let initial = model.user.athleteName.trimmingCharacters(in: .whitespaces).first {
+                                    Text(String(initial).uppercased()).font(.title.weight(.bold))
+                                } else {
+                                    Image(systemName: "person.fill").font(.title)
+                                }
+                            }
+                            .foregroundStyle(Color.onBrand)
+                            .frame(width: 64, height: 64)
+                            .background(Color.brand.gradient, in: Circle())
+                            .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(model.user.athleteName).font(.title2.weight(.bold))
                                 if let first = model.activities.last {
@@ -27,7 +33,7 @@ struct YouView: View {
                                 }
                             }
                         }
-                        HStack {
+                        StatRow {
                             StatTile(label: "Activities", value: "\(all.count)")
                             StatTile(label: "Distance", value: fmt.distance(all.distance, decimals: 0), unit: fmt.distLabel)
                             StatTile(label: "Time", value: fmt.hours(all.time))
@@ -63,11 +69,15 @@ struct YouView: View {
                     NavigationLink { GearListView() } label: { Label("Gear", systemImage: "shoeprints.fill") }
                 }
 
-                Section {
-                    NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape.fill") }
-                }
             }
             .navigationTitle("You")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { SettingsView() } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+            }
             .activityDestinations()
         }
     }
@@ -103,26 +113,27 @@ struct YearInSportView: View {
                 Picker("Year", selection: $year) {
                     ForEach(years.isEmpty ? [year] : years, id: \.self) { Text(String($0)).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, alignment: .trailing)
 
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Your \(String(year))")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                    HStack {
+                        .scaledFont(34, weight: .bold, design: .rounded)
+                    StatRow {
                         StatTile(label: "Activities", value: "\(totals.count)", large: true)
                         StatTile(label: "Active Days", value: "\(activeDays)", large: true)
                     }
-                    HStack {
+                    StatRow {
                         StatTile(label: "Distance", value: fmt.distance(totals.distance, decimals: 0), unit: fmt.distLabel, large: true)
                         StatTile(label: "Time", value: fmt.hours(totals.time), large: true)
                     }
-                    HStack {
+                    StatRow {
                         StatTile(label: "Elevation", value: fmt.elevation(totals.elevation), unit: fmt.elevLabel, large: true)
                         StatTile(label: "Calories", value: "\(Int(totals.energy / 1000))k", unit: "kcal", large: true)
                     }
                     if prs > 0 {
                         Label("\(prs) all-time best efforts set this year", systemImage: "trophy.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                     }
                 }
                 .card()
@@ -154,7 +165,7 @@ struct YearInSportView: View {
                     }
                     .frame(height: 140)
                     CardHeader("Time of Day")
-                    HStack {
+                    StatRow {
                         ForEach(byHour, id: \.0) { h in StatTile(label: h.0, value: "\(h.1)") }
                     }
                 }

@@ -67,7 +67,6 @@ struct EditActivityView: View {
                         model.setAnnotation(a, for: activity.id)
                         dismiss()
                     }
-                    .fontWeight(.semibold)
                 }
             }
             .onAppear {
@@ -106,7 +105,7 @@ struct ExportActivityView: View {
         NavigationStack {
             VStack(spacing: 18) {
                 Image(systemName: "doc.badge.arrow.up")
-                    .font(.system(size: 52))
+                    .font(.largeTitle).imageScale(.large)
                     .foregroundStyle(Color.brand)
                     .padding(.top, 24)
                 Text("Export GPX").font(.title2.weight(.bold))
@@ -127,10 +126,11 @@ struct ExportActivityView: View {
             }
             .padding(24)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .task { gpxURL = GPXExporter.write(title: model.title(for: activity), activity: activity, detail: detail) }
         }
         .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -248,7 +248,6 @@ struct CreateSegmentView: View {
                                                  distance: dist, elevationGain: gain, createdAt: Date(), sourceActivityID: activity.id))
                         dismiss()
                     }
-                    .fontWeight(.semibold)
                     .disabled(dist < 100)
                 }
             }

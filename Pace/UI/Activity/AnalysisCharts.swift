@@ -66,11 +66,10 @@ struct AnalysisChartsCard: View {
                 CardHeader(title: "Analysis") {
                     if detail.distance.count > 1 {
                         Picker("X axis", selection: $byDistance) {
-                            Text(fmt.distLabel).tag(true)
-                            Text("min").tag(false)
+                            Text("By Distance").tag(true)
+                            Text("By Time").tag(false)
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 110)
+                        .pickerStyle(.menu)
                     }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -86,7 +85,7 @@ struct AnalysisChartsCard: View {
                                     .foregroundStyle(m == current ? Color.white : Color.primary)
                                     .background(m == current ? AnyShapeStyle(m.color) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 }
@@ -139,6 +138,9 @@ struct AnalysisChartsCard: View {
                 }
                 .chartXSelection(value: $selectedX)
                 .frame(height: 200)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(current.name(activity.sport)) chart")
+                .accessibilityValue("Average \(label(ys.isEmpty ? 0 : ys.reduce(0, +) / Double(ys.count), current)) \(unit(current)), range \(label(lo, current)) to \(label(hi, current))")
                 .animation(.snappy, value: current)
             }
             .card()

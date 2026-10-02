@@ -33,7 +33,7 @@ struct RecordsView: View {
                     AnalysisStatusView()
                     if let est = VDOTEstimate.current(model) {
                         NavigationLink { RacePredictorView() } label: { RacePredictorCard(estimate: est) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                     }
                     EffortListCard(sport: .run, title: "Running Best Efforts")
                     RacesCard()
@@ -63,15 +63,15 @@ struct RacePredictorCard: View {
         let races: [(String, Double)] = [("5K", 5000), ("10K", 10000), ("Half", 21097.5), ("Marathon", 42195)]
         VStack(alignment: .leading, spacing: 14) {
             CardHeader(title: "Race Predictor", subtitle: "Based on your \(estimate.effort.name) from \(estimate.entry.date.formatted(date: .abbreviated, time: .omitted))") {
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").accessibilityHidden(true).foregroundStyle(.tertiary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(String(format: "%.1f", estimate.vdot))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .scaledFont(40, weight: .bold, design: .rounded)
                     .foregroundStyle(Color.brand)
                 Text("VDOT").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
             }
-            HStack {
+            StatRow {
                 ForEach(races, id: \.0) { r in
                     StatTile(label: r.0, value: fmt.duration(RunningCalc.predictTime(distance: r.1, vdot: estimate.vdot)))
                 }
@@ -91,7 +91,7 @@ struct RacePredictorView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(format: "%.1f", est.vdot))
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
+                            .scaledFont(52, weight: .bold, design: .rounded)
                             .foregroundStyle(Color.brand)
                         Text("Your VDOT is a running-specific fitness score from Jack Daniels' formula. It's derived from your fastest \(est.effort.name) (\(fmt.duration(est.entry.value))) \(est.recent ? "in the last 4 months" : "on record").")
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -158,11 +158,11 @@ struct EffortListCard: View {
                             Text(fmt.duration(best.value))
                                 .font(.subheadline.weight(.bold).monospacedDigit())
                                 .frame(minWidth: 70, alignment: .trailing)
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     if def != defs.last { Divider() }
                 }
             }
@@ -186,11 +186,11 @@ struct BestEffortHistoryView: View {
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     Picker("Range", selection: $range) {
-                        Text("All").tag(0); Text("1Y").tag(12); Text("6M").tag(6); Text("3M").tag(3)
+                        Text("3M").tag(3); Text("6M").tag(6); Text("1Y").tag(12); Text("All").tag(0)
                     }
                     .pickerStyle(.segmented)
                     if let best = entries.first {
-                        HStack {
+                        StatRow {
                             StatTile(label: "Best", value: fmt.duration(best.value), large: true)
                             StatTile(label: "Efforts", value: "\(entries.count)", large: true)
                             let median = entries[entries.count / 2]
@@ -216,11 +216,11 @@ struct BestEffortHistoryView: View {
                                     }
                                     Spacer()
                                     Text(fmt.duration(e.value)).font(.subheadline.weight(.semibold).monospacedDigit())
-                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             Divider()
                         }
                     }
@@ -266,7 +266,7 @@ struct PowerBestsCard: View {
                     }
                 }
                 .frame(height: 180)
-                HStack {
+                StatRow {
                     ForEach([5, 60, 300, 1200], id: \.self) { d in
                         StatTile(label: Efforts.durationLabel(d), value: all[d].map { "\(Int($0.value))" } ?? "–", unit: "W")
                     }
@@ -300,11 +300,11 @@ struct AllTimeCard: View {
                             }
                             Spacer()
                             Text(r.1).font(.subheadline.weight(.semibold).monospacedDigit())
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     if r.0 != rows.last?.0 { Divider() }
                 }
             }
@@ -346,7 +346,7 @@ struct RacesCard: View {
             CardHeader("Races", subtitle: races.isEmpty ? "Tag an activity as a Race (Edit Activity) to build your race history." : "\(races.count) races")
             ForEach(races.prefix(10)) { a in
                 NavigationLink(value: a) { CompactActivityRow(activity: a) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 if a.id != races.prefix(10).last?.id { Divider() }
             }
         }

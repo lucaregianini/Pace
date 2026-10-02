@@ -16,7 +16,7 @@ struct TrainingLogPreview: View {
         let maxT = max(byDay.values.max() ?? 1, 1800)
         return VStack(alignment: .leading, spacing: 12) {
             CardHeader(title: "Training Log", subtitle: "Last 4 weeks") {
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").accessibilityHidden(true).foregroundStyle(.tertiary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                 ForEach(0..<28, id: \.self) { i in
@@ -66,11 +66,11 @@ struct TrainingLogView: View {
                         Spacer()
                         Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
                         Spacer()
-                        Button { shift(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                        Button { shift(1) } label: { Image(systemName: "chevron.right").accessibilityHidden(true).frame(width: 44, height: 44) }
                             .disabled(monthEnd > Date())
                             .accessibilityLabel("Next month")
                     }
-                    HStack {
+                    StatRow {
                         StatTile(label: "Activities", value: "\(totals.count)")
                         StatTile(label: "Distance", value: fmt.distance(totals.distance, decimals: 0), unit: fmt.distLabel)
                         StatTile(label: "Time", value: fmt.hours(totals.time))
@@ -106,7 +106,7 @@ struct TrainingLogView: View {
                                     }
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .accessibilityLabel("\(d.formatted(date: .abbreviated, time: .omitted)), \(acts.count) activities")
                         }
                     }
@@ -122,7 +122,7 @@ struct TrainingLogView: View {
                     }
                     ForEach(shown) { a in
                         NavigationLink(value: a) { CompactActivityRow(activity: a) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         if a.id != shown.last?.id { Divider() }
                     }
                 }
@@ -170,7 +170,7 @@ struct CompactActivityRow: View {
                     Text(ps.0 + ps.1).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
     }

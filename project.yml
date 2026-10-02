@@ -10,13 +10,16 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: 6
+    CURRENT_PROJECT_VERSION: 8
 targets:
   Pace:
     type: application
     platform: iOS
     sources:
       - path: Pace
+      - path: Shared
+    dependencies:
+      - target: PaceWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lucar.Pace
@@ -36,8 +39,37 @@ targets:
         NSHealthShareUsageDescription: Pace reads your workouts, routes, heart rate and running metrics from Apple Health to analyze your training. Everything stays on your iPhone.
         NSHealthUpdateUsageDescription: Pace does not write any data to Apple Health.
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.lucar.Pace
+            CFBundleURLSchemes: [pace]
     entitlements:
       path: Pace/Pace.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [group.com.lucar.Pace]
+  PaceWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PaceWidgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lucar.Pace.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: PaceWidgets/PaceWidgets.entitlements
+        ENABLE_PREVIEWS: YES
+    info:
+      path: PaceWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Pace
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: PaceWidgets/PaceWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.lucar.Pace]

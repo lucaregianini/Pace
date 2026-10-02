@@ -150,7 +150,33 @@ actor HealthKitSource: ActivityDataSource {
         }
 
         Self.applyEvents(w, to: &d)
-        // Align GPS distance with Health's distance when the workout has no distance samples.
+
+        // Treadmill / indoor runs often lack GPS and sometimes distance samples: rebuild a distance timeline.
+        if d.distance.count < 3, d.route.count < 2, sport.usesPace {
+            let speed = await Self.series(.runningSpeed, unit: HKUnit.meter().unitDivided(by: .second()),
+                                          cumulative: false, interval: 5, start: start, end: end, store: store)
+            if speed.count > 3 {
+                var cum = 0.0
+                var out = [TimedValue(t: speed[0].t, v: 0)]
+                for i in 1..<speed.count {
+                    let dt = min(speed[i].t - speed[i - 1].t, 15)
+                    cum += speed[i - 1].v * dt
+                    out.append(TimedValue(t: speed[i].t, v: cum))
+                }
+                d.distance = out
+            }
+        }
+        if d.distance.count < 3, d.route.count < 2, summary.distance > 100 {
+            // Last resort: spread the workout's total distance evenly over active time.
+            let total = w.endDate.timeIntervalSince(start)
+            d.distance = stride(from: 0.0, through: total, by: 10).map { TimedValue(t: $0, v: summary.distance * $0 / total) }
+        }
+        // Match the workout's official distance (Watch recalibrates indoor distance at the end).
+        if summary.distance > 100, let last = d.distance.last?.v, last > 0, d.route.count < 2,
+           abs(last - summary.distance) / summary.distance > 0.01 {
+            let k = summary.distance / last
+            d.distance = d.distance.map { TimedValue(t: $0.t, v: $0.v * k) }
+        }
         return d.finalized()
     }
 

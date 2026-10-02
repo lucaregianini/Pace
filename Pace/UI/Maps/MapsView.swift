@@ -126,13 +126,6 @@ struct SegmentsListView: View {
 
     var body: some View {
         List {
-            if model.user.segments.isEmpty {
-                Section {
-                    EmptyStateView(symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                                   title: "No Segments Yet",
-                                   message: "Open any outdoor activity, tap ••• and choose Create Segment. Pace will find every time you've run or ridden it and rank your efforts.")
-                }
-            }
             ForEach(model.user.segments) { seg in
                 let efforts = model.efforts(for: seg)
                 NavigationLink(value: seg) {
@@ -146,7 +139,7 @@ struct SegmentsListView: View {
                         Spacer()
                         if let best = efforts.first {
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("PR").font(.caption2.weight(.bold)).foregroundStyle(.orange)
+                                Text("PR").font(.caption2.weight(.bold)).foregroundStyle(Color.brand)
                                 Text(fmt.duration(best.elapsed)).font(.subheadline.monospacedDigit())
                             }
                         }
@@ -156,6 +149,12 @@ struct SegmentsListView: View {
             }
             .onDelete { idx in
                 for i in idx { model.deleteSegment(model.user.segments[i].id) }
+            }
+        }
+        .overlay {
+            if model.user.segments.isEmpty {
+                ContentUnavailableView("No Segments Yet", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
+                                       description: Text("Open any outdoor activity, tap ••• and choose Create Segment. Pace finds every time you've run or ridden it and ranks your efforts."))
             }
         }
         .navigationTitle("Segments")
@@ -182,7 +181,7 @@ struct SegmentDetailView: View {
                 .frame(height: 240)
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-                HStack {
+                StatRow {
                     StatTile(label: "Distance", value: fmt.distance(segment.distance), unit: fmt.distLabel)
                     StatTile(label: "Elev Gain", value: fmt.elevation(segment.elevationGain), unit: fmt.elevLabel)
                     StatTile(label: "Avg Grade", value: String(format: "%.1f", grade), unit: "%")
@@ -218,11 +217,11 @@ struct SegmentDetailView: View {
                                     }
                                     Spacer()
                                     Text(fmt.duration(e.elapsed)).font(.subheadline.weight(.semibold).monospacedDigit())
-                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             Divider()
                         }
                     }

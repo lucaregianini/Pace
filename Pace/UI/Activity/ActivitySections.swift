@@ -16,7 +16,7 @@ struct EffortZonesCard: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Int(effort.rounded()))")
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .scaledFont(44, weight: .bold, design: .rounded)
                         .foregroundStyle(EffortLevel.color(effort))
                         .monospacedDigit()
                     Text(EffortLevel.label(effort)).font(.subheadline.weight(.semibold))
@@ -269,7 +269,7 @@ struct PowerCurveCard: View {
                     }
                 }
                 .frame(height: 180)
-                HStack(spacing: 6) {
+                StatRow(spacing: 6) {
                     ForEach([5, 60, 300, 1200], id: \.self) { d in
                         StatTile(label: Efforts.durationLabel(d), value: curve[d].map { "\(Int($0))" } ?? "–", unit: "W")
                     }
@@ -305,11 +305,11 @@ struct SegmentEffortsCard: View {
                             }
                             Spacer()
                             Text(fmt.duration(effort.elapsed)).font(.subheadline.monospacedDigit())
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .card()
@@ -330,7 +330,7 @@ struct MatchedActivitiesCard: View {
             let rank = (matched.sorted { $0.movingTime < $1.movingTime }.firstIndex { $0.id == activity.id } ?? 0) + 1
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Matched \(activity.sport.plural)", subtitle: "You've done this route \(matched.count) times")
-                HStack {
+                StatRow {
                     StatTile(label: "This effort", value: "#\(rank)", unit: "of \(matched.count)")
                     StatTile(label: "vs. average", value: delta(activity.movingTime - avg))
                     StatTile(label: "Fastest", value: fmt.duration(matched.map(\.movingTime).min() ?? 0))

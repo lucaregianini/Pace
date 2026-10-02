@@ -10,23 +10,30 @@ struct GearListView: View {
 
     var body: some View {
         List {
-            if model.user.gear.isEmpty {
-                EmptyStateView(symbol: "shoeprints.fill", title: "Track Your Gear",
-                               message: "Add shoes or bikes to see how many \(fmt.isMetric ? "kilometers" : "miles") they've covered and when to replace them.")
-            }
             ForEach([false, true], id: \.self) { retired in
                 let items = model.user.gear.filter { $0.isRetired == retired }
                 if !items.isEmpty {
                     Section(retired ? "Retired" : "Active") {
                         ForEach(items) { g in
                             Button { editing = g } label: { GearRow(gear: g) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
                         }
                         .onDelete { idx in
                             let ids = idx.map { items[$0].id }
                             model.user.gear.removeAll { ids.contains($0.id) }
                         }
                     }
+                }
+            }
+        }
+        .overlay {
+            if model.user.gear.isEmpty {
+                ContentUnavailableView {
+                    Label("Track Your Gear", systemImage: "shoeprints.fill")
+                } description: {
+                    Text("Add shoes or bikes to see how many \(fmt.isMetric ? "kilometers" : "miles") they've covered and when to replace them.")
+                } actions: {
+                    Button("Add Gear") { adding = true }.buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -73,6 +80,7 @@ struct GearRow: View {
 
 struct GearEditView: View {
     @State var gear: Gear
+    @FocusState private var editingNumber: Bool
     let isNew: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.fmt) private var fmt
@@ -83,7 +91,7 @@ struct GearEditView: View {
             Form {
                 Section {
                     Picker("Type", selection: $gear.kind) {
-                        ForEach(GearKind.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
+                        ForEach(GearKind.allCases) { Text($0.name).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: gear.kind) { _, k in
@@ -101,12 +109,14 @@ struct GearEditView: View {
                                                       set: { gear.startDistance = $0 * fmt.distUnit }),
                                   format: .number.precision(.fractionLength(0)))
                             .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            .focused($editingNumber)
                     }
                     LabeledContent("Replace after") {
                         TextField("800", value: Binding(get: { gear.retireDistance / fmt.distUnit },
                                                         set: { gear.retireDistance = $0 * fmt.distUnit }),
                                   format: .number.precision(.fractionLength(0)))
-                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            .keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                            .focused($editingNumber)
                     }
                     DatePicker("In use since", selection: $gear.inUseSince, displayedComponents: .date)
                 } footer: {
@@ -130,6 +140,12 @@ struct GearEditView: View {
                 }
             }
             .navigationTitle(isNew ? "New Gear" : "Edit Gear")
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { editingNumber = false }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -142,7 +158,6 @@ struct GearEditView: View {
                         }
                         dismiss()
                     }
-                    .fontWeight(.semibold)
                     .disabled(gear.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -158,11 +173,19 @@ struct GoalsView: View {
 
     var body: some View {
         List {
-            if model.user.goals.isEmpty {
-                EmptyStateView(symbol: "target", title: "No Goals Yet", message: "Goals keep you consistent. Try a weekly distance or a yearly total.")
-            }
             ForEach(model.user.goals) { g in GoalRow(goal: g).padding(.vertical, 4) }
                 .onDelete { model.user.goals.remove(atOffsets: $0) }
+        }
+        .overlay {
+            if model.user.goals.isEmpty {
+                ContentUnavailableView {
+                    Label("No Goals Yet", systemImage: "target")
+                } description: {
+                    Text("Goals keep you consistent. Try a weekly distance or a yearly total.")
+                } actions: {
+                    Button("Add Goal") { adding = true }.buttonStyle(.borderedProminent)
+                }
+            }
         }
         .navigationTitle("Goals")
         .toolbar {
@@ -173,6 +196,7 @@ struct GoalsView: View {
 }
 
 struct GoalEditView: View {
+    @FocusState private var editingNumber: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.fmt) private var fmt
     @Environment(\.dismiss) private var dismiss
@@ -198,11 +222,18 @@ struct GoalEditView: View {
                     HStack {
                         TextField("Amount", value: $amount, format: .number)
                             .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            .focused($editingNumber)
                         Text(unitLabel).foregroundStyle(.secondary)
                     }
                 }
             }
             .navigationTitle("New Goal")
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { editingNumber = false }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -211,7 +242,6 @@ struct GoalEditView: View {
                         model.user.goals.append(Goal(sport: sport, metric: metric, period: period, target: target))
                         dismiss()
                     }
-                    .fontWeight(.semibold)
                     .disabled(amount <= 0)
                 }
             }
@@ -248,7 +278,10 @@ struct SettingsView: View {
         let zones = model.zones
         Form {
             Section("Profile") {
-                TextField("Name", text: $model.user.athleteName)
+                LabeledContent("Name") {
+                    TextField("Name", text: $model.user.athleteName, prompt: Text("Your name"))
+                        .multilineTextAlignment(.trailing)
+                }
                 Picker("Units", selection: $model.user.units) {
                     ForEach(UnitSystem.allCases) { Text($0.name).tag($0) }
                 }
@@ -290,6 +323,25 @@ struct SettingsView: View {
                         Text(r.1.map { "\(r.0)–\($0) bpm" } ?? "\(r.0)+ bpm").foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
+            }
+
+            Section {
+                Toggle("New Workout Alerts", isOn: Binding(
+                    get: { model.user.notifyNewActivities },
+                    set: { on in
+                        if on {
+                            Task {
+                                let granted = await Notifier.requestPermission()
+                                model.user.notifyNewActivities = granted
+                            }
+                        } else {
+                            model.user.notifyNewActivities = false
+                        }
+                    }))
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("When your Apple Watch saves a workout, Pace analyzes it in the background and tells you about new personal records.")
             }
 
             Section {

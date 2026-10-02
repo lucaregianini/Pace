@@ -15,7 +15,7 @@ struct OnboardingView: View {
             VStack(spacing: 32) {
                 VStack(spacing: 16) {
                     Image(systemName: "figure.run")
-                        .font(.system(size: 44, weight: .semibold))
+                        .scaledFont(44, weight: .semibold, design: .default)
                         .foregroundStyle(.white)
                         .frame(width: 96, height: 96)
                         .background(
@@ -25,7 +25,7 @@ struct OnboardingView: View {
                         )
                         .shadow(color: Color.brand.opacity(0.35), radius: 20, y: 10)
                     Text("Pace")
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .scaledFont(44, weight: .bold, design: .rounded)
                     Text("Every workout, fully analyzed.")
                         .font(.title3)
                         .foregroundStyle(.secondary)
@@ -49,7 +49,8 @@ struct OnboardingView: View {
                 .padding(.horizontal, 8)
 
                 if case .failed(let message) = model.phase {
-                    Text(message).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
             }
             .padding(24)

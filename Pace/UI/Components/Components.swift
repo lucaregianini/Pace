@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension Color {
-    static let brand = Color(red: 1.0, green: 0.34, blue: 0.0)
     static let pageBackground = Color(.systemGroupedBackground)
     static let cardBackground = Color(.secondarySystemGroupedBackground)
 }
@@ -18,6 +17,55 @@ struct CardModifier: ViewModifier {
 
 extension View {
     func card(padding: CGFloat = 16) -> some View { modifier(CardModifier(padding: padding)) }
+
+    /// Fixed-design hero numbers that still scale with Dynamic Type.
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .bold, design: Font.Design = .rounded) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+}
+
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let weight: Font.Weight
+    let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: size >= 28 ? .largeTitle : .title3)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
+}
+
+/// Dims cards and chips while pressed (plain styles give no tap feedback).
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == PressableButtonStyle {
+    static var pressable: PressableButtonStyle { PressableButtonStyle() }
+}
+
+/// A row of stat tiles that stacks vertically at accessibility text sizes instead of truncating.
+struct StatRow<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var dts
+
+    var body: some View {
+        let layout = dts.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+        layout { content }
+    }
 }
 
 struct CardHeader<Trailing: View>: View {
@@ -56,7 +104,7 @@ struct StatTile: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(2)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
                     .font(large ? .title2.weight(.semibold) : .title3.weight(.semibold))
@@ -112,7 +160,7 @@ struct RankBadge: View {
             Text(rank == 1 ? "PR" : rank == 2 ? "2nd" : "3rd")
         }
         .font(.caption2.weight(.bold))
-        .foregroundStyle(rank == 1 ? Color.black.opacity(0.75) : .white)
+        .foregroundStyle(rank == 3 ? Color.white : Color.black.opacity(0.78))
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         .background(color.gradient, in: Capsule())
@@ -126,7 +174,7 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 48, weight: .regular))
+                .scaledFont(48, weight: .regular, design: .default)
                 .foregroundStyle(.tertiary)
             Text(title).font(.title3.weight(.semibold))
             Text(message)
@@ -150,8 +198,9 @@ struct SportFilterBar: View {
                 chip(nil, label: "All", symbol: "square.grid.2x2.fill")
                 ForEach(sports) { s in chip(s, label: s.plural, symbol: s.symbol) }
             }
-            .padding(.horizontal, 16)
         }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollClipDisabled()
         .padding(.horizontal, -16)
     }
 
@@ -164,10 +213,12 @@ struct SportFilterBar: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.primary)
                 .background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.cardBackground), in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

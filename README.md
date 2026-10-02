@@ -34,6 +34,7 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 - **Pace zones** from your VDOT threshold pace
 - **Splits** per km or mile with pace bars, elevation and HR, and a GAP toggle
 - **Laps** and segments recorded on the watch
+- **Treadmill runs** get the full Run Analysis too. Distance comes from Apple Watch's running-speed or distance samples and is scaled to the official total
 - **Analysis charts** with scrubbing: pace, heart rate, elevation, cadence, power, stride length, vertical oscillation and ground contact time
 - **Best efforts** found anywhere in the activity (400m → marathon; 5 km → 100 mi for rides), ranked against your all-time list
 - **Power curve** compared with your all-time best
@@ -67,6 +68,14 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 - All-time bests: longest run and ride, biggest climb, highest effort…
 - **Health trends**: Cardio Fitness (VO₂max), resting HR, HRV and weight
 
+**Widgets, Siri and notifications**
+- Home screen widgets: **This Week** (distance, time, daily bars, goal), **Last Workout** (route, pace, effort) and **Training Status** (fitness, fatigue, form)
+- Lock screen widgets: weekly goal gauge, a weekly summary line, last workout and training status
+- Control Center button that opens Pace
+- **Siri / Shortcuts**: "How's my training week in Pace", "How was my last workout in Pace", "What's my training status in Pace"
+- **Background sync**: when your Watch saves a workout, Pace wakes up, analyzes it, updates the widgets and (optionally) notifies you about new PRs
+- Tapping a widget or notification opens the matching workout
+
 **You**
 - All-time and year-by-sport totals
 - **Year in Sport**: a grid of every day of the year, hours per month, favourite days, time of day and sport mix
@@ -78,6 +87,7 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 - `HealthKitSource` reads `HKWorkout`s, GPS routes (`HKWorkoutRoute`) and time series via `HKStatisticsCollectionQuery`. Health de-duplicates overlapping Watch and iPhone samples for you. The app is read-only and never writes to Health.
 - Each workout is analyzed once in the background (`Analyzer`), and the results are cached in Application Support. Re-opening the app only analyzes new workouts.
 - `Insights` derives cross-activity data: Fitness, records, power bests and matched routes.
+- **Widgets** read a small pre-formatted snapshot the app writes to the App Group `group.com.lucar.Pace` (`Shared/WidgetSnapshot.swift`). Debug builds can preview every widget with the `-widgetGallery` launch argument.
 - **Sample data**: run on the Simulator with `-demo` (or tap **Explore with Sample Data**) to get about 11 months of realistic training around Milan.
 
 ## Project

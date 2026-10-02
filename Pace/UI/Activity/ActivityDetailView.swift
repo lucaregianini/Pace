@@ -17,20 +17,24 @@ struct ActivityDetailView: View {
         ScrollView {
             VStack(spacing: 16) {
                 if let route = detail?.route, route.count > 1, !a.isIndoor {
-                    RoutePreviewMap(route: route)
-                        .frame(height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(alignment: .bottomTrailing) {
-                            Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
-                                .labelStyle(.iconOnly)
-                                .font(.subheadline.weight(.semibold))
-                                .frame(width: 44, height: 44)
-                                .background(.regularMaterial, in: Circle())
-                                .padding(10)
-                        }
-                        .onTapGesture { showFullMap = true }
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("Route map. Double tap to expand.")
+                    Button { showFullMap = true } label: {
+                        RoutePreviewMap(route: route)
+                            .allowsHitTesting(false)
+                            .frame(height: 300)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 44, height: 44)
+                                    .background(.regularMaterial, in: Circle())
+                                    .padding(10)
+                                    .accessibilityHidden(true)
+                            }
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Route map")
+                    .accessibilityHint("Opens the full-screen map")
                 } else if !loaded, a.hasDistance, !a.isIndoor {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(Color(.tertiarySystemFill))
@@ -42,7 +46,7 @@ struct ActivityDetailView: View {
                 ActivityStatsGrid(activity: a, detail: detail)
 
                 if let detail {
-                    if a.sport.usesPace, detail.distance.count > 1 {
+                    if a.sport == .run || (a.sport.usesPace && a.hasDistance), detail.distance.count > 1 {
                         RunAnalysisLinkCard(activity: a, detail: detail)
                     }
                     ActivityInsightsCard(activity: a, detail: detail)

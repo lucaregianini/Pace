@@ -166,6 +166,11 @@ struct RunAnalysisView: View {
                 })
                 .frame(height: 190)
             }
+            if activity.isIndoor || coords.count < 2 {
+                Label("Treadmill run — distance and pace come from Apple Watch's motion estimate", systemImage: "figure.run.treadmill")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16).padding(.top, 4)
+            }
             ScrubReadout(sample: sample, activity: activity)
             ScrollView {
                 VStack(spacing: 12) {
@@ -234,7 +239,7 @@ struct ScrubReadout: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .frame(height: 52)
+        .frame(minHeight: 52)
         .background(.bar)
     }
 
@@ -309,6 +314,9 @@ struct SyncedMetricChart: View {
                 }
             }
             .frame(height: 110)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(metric.name) over the run")
+            .accessibilityValue("Average \(metric.label(avg, fmt)) \(metric.unit(fmt)), range \(metric.label(lo, fmt)) to \(metric.label(hi, fmt))")
         }
         .card(padding: 12)
     }
@@ -410,7 +418,7 @@ struct RunSplitsSection: View {
                         Spacer()
                         Text(String(format: "%.1f%%", c.grade * 100)).font(.subheadline.weight(.bold)).monospacedDigit()
                     }
-                    HStack {
+                    StatRow {
                         StatTile(label: "Gain", value: fmt.elevation(c.gain), unit: fmt.elevLabel)
                         StatTile(label: "Length", value: fmt.shortDistance(c.distance))
                         StatTile(label: "Time", value: fmt.duration(c.duration))
@@ -443,7 +451,7 @@ struct IntervalsCard: View {
         let spread = (paces.max() ?? 0) - (paces.min() ?? 0)
         VStack(alignment: .leading, spacing: 12) {
             CardHeader("Intervals", subtitle: "Auto-detected from your pace")
-            HStack {
+            StatRow {
                 StatTile(label: "Reps", value: "\(work.count)")
                 StatTile(label: "Avg Rep Pace", value: fmt.mmss(mean), unit: "/\(fmt.distLabel)")
                 StatTile(label: "Spread", value: "\(Int(spread.rounded()))", unit: "s")
@@ -556,6 +564,9 @@ struct FormGaugeCard: View {
                 }
             }
             .frame(height: 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(metric.name) rating")
+            .accessibilityValue(FormMetric.levelNames[level])
             HStack {
                 Text(FormMetric.levelNames[level])
                     .font(.subheadline.weight(.semibold))
@@ -806,7 +817,7 @@ struct RunEfficiencySection: View {
                 CardHeader("Training Effect", subtitle: "Estimated from load relative to your fitness that day")
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(String(format: "%.1f", te))
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .scaledFont(40, weight: .bold, design: .rounded)
                         .foregroundStyle(te >= 4 ? Color.red : te >= 3 ? Color.orange : te >= 2 ? Color.green : Color.blue)
                     VStack(alignment: .leading) {
                         Text(RunAnalysis.trainingEffectLabel(te)).font(.headline)
@@ -842,7 +853,7 @@ struct RunEfficiencySection: View {
             let best = max(v, data.bestEffortVDOT ?? 0)
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Performance Equivalent", subtitle: "What this run says about your race fitness")
-                HStack {
+                StatRow {
                     StatTile(label: "Run VDOT", value: String(format: "%.1f", v))
                     if let b = data.bestEffortVDOT { StatTile(label: "Best Effort VDOT", value: String(format: "%.1f", b)) }
                     if let overall = VDOTEstimate.current(model) { StatTile(label: "Your Current", value: String(format: "%.1f", overall.vdot)) }
@@ -852,7 +863,7 @@ struct RunEfficiencySection: View {
                 if intensity >= 0.93 {
                     Text("A near-race effort. As an all-out run it is equivalent to:")
                         .font(.caption).foregroundStyle(.secondary)
-                    HStack {
+                    StatRow {
                         ForEach([("5K", 5000.0), ("10K", 10000.0), ("Half", 21097.5), ("Marathon", 42195.0)], id: \.0) { r in
                             StatTile(label: r.0, value: fmt.duration(RunningCalc.predictTime(distance: r.1, vdot: best)))
                         }
@@ -933,6 +944,8 @@ struct ComparisonCard: View {
                             Text(r.format(r.typical)).foregroundStyle(.secondary)
                             Image(systemName: same ? "equal.circle.fill" : higher ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                                 .foregroundStyle(color)
+                                .accessibilityLabel(same ? "About the same" : higher ? "Higher" : "Lower")
+                                .accessibilityValue(color == .green ? "Better" : color == .orange ? "Worse" : "")
                         }
                         .font(.subheadline.monospacedDigit())
                     }
@@ -967,11 +980,11 @@ struct RunAnalysisLinkCard: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").accessibilityHidden(true).foregroundStyle(.tertiary)
             }
             .card()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }

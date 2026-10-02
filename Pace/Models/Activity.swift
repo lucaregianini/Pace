@@ -110,7 +110,7 @@ struct ActivityDetail: Codable, Sendable {
 
 /// Results computed once per activity and cached on disk.
 struct ActivityAnalysis: Codable, Sendable {
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     var version: Int = currentVersion
     var id: UUID

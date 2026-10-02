@@ -124,7 +124,7 @@ struct FullRouteMapView: View {
             ForEach(markers, id: \.0) { m in
                 Annotation("\(m.0)", coordinate: m.1, anchor: .center) {
                     Text("\(m.0)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .scaledFont(10, weight: .bold, design: .rounded)
                         .foregroundStyle(.white)
                         .frame(width: 20, height: 20)
                         .background(Color.black.opacity(0.75), in: Circle())
@@ -154,7 +154,7 @@ struct FullRouteMapView: View {
                         .font(.headline)
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .background(.regularMaterial, in: Circle())
                 .accessibilityLabel("Close")
                 Spacer()

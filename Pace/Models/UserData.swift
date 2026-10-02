@@ -132,6 +132,7 @@ struct UserData: Codable {
     var zoneMethod: ZoneMethod = .percentMax
     var useDemoData = false
     var hasOnboarded = false
+    var notifyNewActivities = false
     var annotations: [UUID: ActivityAnnotation] = [:]
     var gear: [Gear] = []
     var goals: [Goal] = []
@@ -150,6 +151,7 @@ struct UserData: Codable {
         zoneMethod = (try? c.decodeIfPresent(ZoneMethod.self, forKey: .zoneMethod)) ?? d.zoneMethod
         useDemoData = (try? c.decodeIfPresent(Bool.self, forKey: .useDemoData)) ?? false
         hasOnboarded = (try? c.decodeIfPresent(Bool.self, forKey: .hasOnboarded)) ?? false
+        notifyNewActivities = (try? c.decodeIfPresent(Bool.self, forKey: .notifyNewActivities)) ?? false
         annotations = (try? c.decodeIfPresent([UUID: ActivityAnnotation].self, forKey: .annotations)) ?? [:]
         gear = (try? c.decodeIfPresent([Gear].self, forKey: .gear)) ?? []
         goals = (try? c.decodeIfPresent([Goal].self, forKey: .goals)) ?? []

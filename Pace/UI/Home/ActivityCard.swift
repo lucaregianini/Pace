@@ -16,7 +16,7 @@ struct ActivityCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.title(for: a))
                         .font(.headline)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(a.start.relativeDay)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -25,7 +25,7 @@ struct ActivityCard: View {
                 if let e = model.insights.effort[a.id] { EffortPill(effort: e) }
             }
 
-            HStack(spacing: 12) {
+            StatRow(spacing: 12) {
                 ForEach(Array(stats.enumerated()), id: \.offset) { _, s in
                     StatTile(label: s.0, value: s.1, unit: s.2)
                 }
@@ -42,7 +42,7 @@ struct ActivityCard: View {
                     if prs > 0 {
                         Label(prs == 1 ? "1 personal record" : "\(prs) achievements", systemImage: "trophy.fill")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.brand)
                     }
                 }
             }
@@ -52,6 +52,7 @@ struct ActivityCard: View {
                     .frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .card()

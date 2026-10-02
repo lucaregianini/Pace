@@ -15,7 +15,7 @@ struct TrainingView: View {
                     WeeklyVolumeCard()
                     YearProgressCard()
                     NavigationLink { TrainingLogView() } label: { TrainingLogPreview() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     StreaksCard()
                     GoalsSummaryCard()
                 }
@@ -50,7 +50,7 @@ struct TrainingStatusCard: View {
             }
             Text(status.message).font(.subheadline).foregroundStyle(.secondary)
             if let today {
-                HStack {
+                StatRow {
                     StatTile(label: "Fitness", value: "\(Int(today.fitness.rounded()))",
                              unit: weekAgo.map { trend(today.fitness - $0.fitness) })
                     StatTile(label: "Fatigue", value: "\(Int(today.fatigue.rounded()))")
@@ -115,6 +115,9 @@ struct FitnessCard: View {
                 }
                 .chartXSelection(value: $selected)
                 .frame(height: 170)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Fitness and fatigue chart")
+                .accessibilityValue(pts.last.map { "Today: fitness \(Int($0.fitness)), fatigue \(Int($0.fatigue)), form \(Int($0.form))" } ?? "")
 
                 Chart(pts) { p in
                     BarMark(x: .value("Date", p.date, unit: .day), y: .value("Form", p.form))
@@ -239,7 +242,7 @@ struct YearProgressCard: View {
                         .font(.subheadline.weight(.semibold))
                 }
             }
-            HStack {
+            StatRow {
                 StatTile(label: "\(year)", value: String(format: "%.0f", current), unit: fmt.distLabel)
                 StatTile(label: "\(year - 1) by today", value: String(format: "%.0f", lastYearSameDay), unit: fmt.distLabel)
                 StatTile(label: "Difference", value: (current >= lastYearSameDay ? "+" : "") + String(format: "%.0f", current - lastYearSameDay), unit: fmt.distLabel)
@@ -294,7 +297,7 @@ struct StreaksCard: View {
 
         VStack(alignment: .leading, spacing: 12) {
             CardHeader("Streaks")
-            HStack {
+            StatRow {
                 StatTile(label: "Week streak", value: "\(weekStreak(weeks))", unit: "wks")
                 StatTile(label: "Day streak", value: "\(dayStreak(days))", unit: "days")
                 StatTile(label: "Active days \(cal.component(.year, from: Date()))", value: "\(days.filter { $0 >= yearStart }.count)")
@@ -415,7 +418,7 @@ struct WeeklyEffortCard: View {
             CardHeader("Weekly Relative Effort", subtitle: "Compared with your previous 3 weeks")
             HStack(alignment: .firstTextBaseline) {
                 Text("\(Int(current.rounded()))")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .scaledFont(40, weight: .bold, design: .rounded)
                     .foregroundStyle(EffortLevel.color(current / 4))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.0).font(.subheadline.weight(.semibold)).foregroundStyle(status.1)

@@ -198,6 +198,39 @@ final class AppModel {
 
     func refreshInsights() {
         insights = Insights.compute(activities: activities, analyses: analyses, zones: zones)
+        if !user.useDemoData || ProcessInfo.processInfo.arguments.contains("-demo") { syncWidgets() }
+    }
+
+    // MARK: Deep links & background updates
+
+    /// Set by widgets, notifications and URLs; consumed by the Home tab.
+    var pendingActivityID: UUID?
+    var pendingTab: Int?
+
+    func openActivity(_ id: UUID) {
+        pendingTab = 0
+        pendingActivityID = id
+    }
+
+    func handle(url: URL) {
+        guard url.scheme == WidgetSnapshot.deepLinkScheme else { return }
+        switch url.host {
+        case "activity": if let id = UUID(uuidString: url.lastPathComponent) { openActivity(id) }
+        case "training": pendingTab = 1
+        case "records": pendingTab = 3
+        default: pendingTab = 0
+        }
+    }
+
+    /// Called when Apple Health reports new workouts (also in the background).
+    func handleHealthUpdate() async {
+        guard user.hasOnboarded, !user.useDemoData else { return }
+        let known = Set(activities.map(\.id))
+        await refresh(force: true)
+        await analysisTask?.value
+        guard !known.isEmpty, user.notifyNewActivities else { return }
+        let fresh = activities.filter { !known.contains($0.id) && $0.end > Date().addingTimeInterval(-36 * 3600) }
+        for a in fresh.prefix(3) { await Notifier.announce(a, model: self) }
     }
 
     // MARK: Heart rate settings
