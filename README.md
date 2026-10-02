@@ -9,7 +9,7 @@ A personal, free alternative to Strava's subscription analysis. Pace reads every
 3. Run:
 
    ```bash
-   cd ~/Developer/Pace && ./install-iphone.sh
+   cd ~/Downloads/Pace && ./install-iphone.sh
    ```
 
    The script bumps the build number, builds, installs, launches and checks the installed build.
