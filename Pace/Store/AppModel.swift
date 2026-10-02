@@ -33,8 +33,13 @@ final class AppModel {
 
     var user: UserData {
         didSet {
+            // Stamping modifiedAt re-enters this observer (the @Observable macro turns `user` into a computed
+            // property); the flag stops it recursing forever.
+            guard !stampingModified else { return }
             if !applyingCloud {
+                stampingModified = true
                 user.modifiedAt = Date()
+                stampingModified = false
                 CloudBackup.backup(user)
             }
             Persistence.save(user, to: "user.json")
@@ -66,6 +71,7 @@ final class AppModel {
     private var lastRefresh: Date?
     private var requestedAuthThisLaunch = false
     @ObservationIgnored private var applyingCloud = false
+    @ObservationIgnored private var stampingModified = false
     @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
     @ObservationIgnored private var heatmapCache: [String: [[CLLocationCoordinate2DWrapper]]] = [:]
 

@@ -94,6 +94,11 @@ extension Coach {
                     standIn.note = "Replaced \(t.title.lowercased()) because \(why). Skipped this week to protect recovery."
                     plan[idx[todayPos]] = standIn
                 }
+            } else if veryTired, t.kind.isEasy, t.kind != .recovery, t.kind != .rideRecovery, t.note == nil {
+                var lighter = easyStandIn(for: t, plan: plan, week: idx[todayPos].0, veryTired: true, date: t.date)
+                if !t.isRide { lighter = build(.recovery, distance: min(lighter.distance, 6500), paces: paces(plan, week: idx[todayPos].0), goalSpeed: nil, date: t.date) }
+                lighter.note = "Cut to a recovery \(t.isRide ? "ride" : "run") because \(why). Skipping it entirely is fine too."
+                plan[idx[todayPos]] = lighter
             } else if t.kind == .long, veryTired, t.note == nil {
                 var shorter = build(.long, distance: t.distance * 0.7, paces: paces(plan, week: idx[todayPos].0), goalSpeed: nil, date: t.date)
                 shorter.note = "Shortened by 30% because \(why)."

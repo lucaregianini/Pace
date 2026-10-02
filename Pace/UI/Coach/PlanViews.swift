@@ -170,10 +170,11 @@ struct PlanBuilderView: View {
             .navigationTitle("New Plan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .confirmationDialog("Replace your current plan?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                                titleVisibility: .visible) {
+            .alert("Replace your current plan?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
                 Button("Replace Plan", role: .destructive) { if let p = pending { save(p) } }
                 Button("Cancel", role: .cancel) { pending = nil }
+            } message: {
+                Text("Your completed workouts stay in your history.")
             }
         }
     }
@@ -285,7 +286,7 @@ private struct RacePlanSections: View {
             ReadinessSection(a: a)
             LabeledContent("Weekly average (4 wk)", value: fmt.distanceWithUnit(a.weeklyAvg4, decimals: 1))
             LabeledContent("Longest run (4 wk)", value: a.longest4 > 0 ? fmt.distanceWithUnit(a.longest4, decimals: 1) : "–")
-            LabeledContent("Last run", value: a.daysSinceLastRun.map { $0 == 0 ? "Today" : "\($0) days ago" } ?? "Never")
+            LabeledContent("Last run", value: a.daysSinceLastRun.map { $0 == 0 ? "Today" : $0 == 1 ? "Yesterday" : "\($0) days ago" } ?? "Never")
             LabeledContent("Current \(race.name) prediction", value: Coach.clock(predicted))
             if let pr { LabeledContent("Your \(race.name) best", value: Coach.clock(pr)) }
         } header: {
@@ -616,7 +617,7 @@ struct PlanView: View {
             StatRow {
                 switch plan.planKind {
                 case .attempt:
-                    StatTile(label: "Attempt In", value: "\(max(0, days))", unit: "days")
+                    StatTile(label: "Attempt In", value: "\(max(0, days))", unit: days == 1 ? "day" : "days")
                     StatTile(label: "Prep Days", value: "\(plan.allWorkouts.count - 1)")
                     StatTile(label: "Timing", value: plan.autoTiming == true ? "Auto" : "Fixed")
                 case .cycling:
@@ -625,7 +626,7 @@ struct PlanView: View {
                     StatTile(label: "Peak Week", value: String(format: "%.1f", plan.peakWeekly / 3600), unit: "h")
                 case .race:
                     StatTile(label: "Week", value: "\(min(current + 1, plan.weeks.count))", unit: "of \(plan.weeks.count)")
-                    StatTile(label: "Race In", value: "\(max(0, days))", unit: "days")
+                    StatTile(label: "Race In", value: "\(max(0, days))", unit: days == 1 ? "day" : "days")
                     StatTile(label: "VDOT", value: String(format: "%.0f→%.0f", plan.startVDOT, plan.targetVDOT))
                     StatTile(label: "Peak Week", value: fmt.distance(plan.peakWeekly, decimals: 0), unit: fmt.distLabel)
                 }

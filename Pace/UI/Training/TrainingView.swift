@@ -3,9 +3,9 @@ import Charts
 
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingReview = false
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
@@ -28,12 +28,20 @@ struct TrainingView: View {
             .background(Color.pageBackground)
             .navigationTitle("Training")
             .activityDestinations()
-            .sheet(isPresented: $model.showWeeklyReview) {
+            .sheet(isPresented: $showingReview) {
                 NavigationStack {
                     WeeklyReviewView(date: Date())
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { model.showWeeklyReview = false } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showingReview = false } } }
                         .activityDestinations()
                 }
+            }
+            // Requests from the weekly notification or a link arrive while the tab is switching (or an alert is
+            // dismissing), when a sheet can't present yet — hand them over after a beat.
+            .task(id: model.showWeeklyReview) {
+                guard model.showWeeklyReview else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                model.showWeeklyReview = false
+                showingReview = true
             }
         }
     }

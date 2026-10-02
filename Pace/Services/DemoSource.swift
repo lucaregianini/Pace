@@ -156,6 +156,14 @@ enum DemoGenerator {
                 add(.run, .race, hour: 8.5, distance: race.0, route: race.1)
                 continue
             }
+            #if DEBUG
+            // `-demoTired`: a hard block over the last four days, to exercise fatigue handling.
+            if ProcessInfo.processInfo.arguments.contains("-demoTired"), (1...4).contains(back) {
+                add(.run, back % 2 == 0 ? .intervals : .tempo, hour: 6.5, distance: 14000, route: 3)
+                add(.run, .long, hour: 17, distance: 16000, route: 4)
+                continue
+            }
+            #endif
             // A down week every 4th week and a short break mid-history.
             let downWeek = (back / 7) % 4 == 0
             if back > 200 && back < 211 { if rng.chance(0.2) { add(.walk, .walk, hour: 17, distance: rng.range(3000, 6000), route: 0) }; continue }

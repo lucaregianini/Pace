@@ -187,11 +187,12 @@ extension Coach {
 
         // Explanation
         var why: [String] = []
-        let form0 = projected.first?.1 ?? 0
+        let form0 = a.form ?? projected.first?.1 ?? 0
         let lastHard = a.daysSinceQuality.map { $0 == 0 ? "today" : $0 == 1 ? "yesterday" : "\($0) days ago" } ?? "a while ago"
         switch a.status {
         case .fresh, .ready:
-            why.append("You're \(a.status == .fresh ? "fresh" : "in balance") (form \(signed(form0))) and your last hard session was \(lastHard).")
+            why.append("You're \(form0 >= 10 ? "fresh" : "in balance") (form \(signed(form0))) and your last hard session was \(lastHard).")
+            if a.status == .ready, let note = a.recoveryNote { why.append(note) }
         case .tired, .veryTired:
             why.append(a.recoveryNote ?? "You're carrying fatigue (form \(signed(form0))), so the first days are for recovery.")
         case .detrained, .newRunner:
