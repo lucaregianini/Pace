@@ -127,6 +127,13 @@ struct RacePredictorView: View {
                 } footer: {
                     Text("Predictions assume proper training for the distance; longer races depend heavily on endurance.")
                 }
+                Section {
+                    NavigationLink(value: Route.racePacing) {
+                        Label("Race-Day Pacing Plan", systemImage: "flag.checkered")
+                    }
+                } footer: {
+                    Text("Split-by-split targets for a goal time, adjusted for the hills on your course.")
+                }
             }
             .navigationTitle("Race Predictor")
         }

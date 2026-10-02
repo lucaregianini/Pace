@@ -33,6 +33,10 @@ final class AppModel {
 
     var user: UserData {
         didSet {
+            if !applyingCloud {
+                user.modifiedAt = Date()
+                CloudBackup.backup(user)
+            }
             Persistence.save(user, to: "user.json")
             if oldValue.maxHR != user.maxHR || oldValue.restingHR != user.restingHR || oldValue.zoneMethod != user.zoneMethod {
                 refreshInsights()
@@ -50,6 +54,8 @@ final class AppModel {
     private(set) var phase: Phase = .idle
     private(set) var analysisProgress: Double?
     private(set) var analysisRemaining = 0
+    /// Set from the weekly notification; the Training tab presents the review.
+    var showWeeklyReview = false
 
     private var source: any ActivityDataSource
     private var detailCache: [UUID: ActivityDetail] = [:]
@@ -58,6 +64,8 @@ final class AppModel {
     private var analysisRunning = false
     private var needsAnotherPass = false
     private var lastRefresh: Date?
+    private var requestedAuthThisLaunch = false
+    @ObservationIgnored private var applyingCloud = false
     @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
     @ObservationIgnored private var heatmapCache: [String: [[CLLocationCoordinate2DWrapper]]] = [:]
 
@@ -71,6 +79,18 @@ final class AppModel {
         user = u
         source = u.useDemoData ? DemoSource() : HealthKitSource()
         loadCaches()
+    }
+
+    /// Adopts a newer backup from iCloud (another device, or a reinstall). Device-specific choices stay local.
+    func applyCloudBackup(_ cloud: UserData) {
+        var u = cloud
+        u.useDemoData = user.useDemoData
+        u.hasOnboarded = user.hasOnboarded || cloud.hasOnboarded
+        applyingCloud = true
+        user = u
+        applyingCloud = false
+        segmentCache = [:]
+        rebuildActivities()
     }
 
     private var suffix: String { user.useDemoData ? "demo" : "health" }
@@ -127,6 +147,10 @@ final class AppModel {
 
     func refresh(force: Bool = false) async {
         guard phase != .loading else { return }
+        if !user.useDemoData, user.hasOnboarded, !requestedAuthThisLaunch {
+            requestedAuthThisLaunch = true
+            try? await source.requestAuthorization()
+        }
         if !force, let last = lastRefresh, Date().timeIntervalSince(last) < 120 { return }
         phase = .loading
         do {
@@ -143,6 +167,8 @@ final class AppModel {
         Persistence.saveInBackground(trends, to: "trends-\(suffix).json")
         heatmapCache = [:]
         refreshInsights()
+        adaptPlan()
+        Notifier.scheduleWeeklySummary(self)
         startAnalysis()
     }
 
@@ -166,6 +192,7 @@ final class AppModel {
             } while needsAnotherPass && !Task.isCancelled
             analysisRunning = false
             analysisProgress = nil
+            adaptPlan()
         }
     }
 
@@ -296,6 +323,7 @@ final class AppModel {
         switch url.host {
         case "activity": if let id = UUID(uuidString: url.lastPathComponent) { openActivity(id) }
         case "training": pendingTab = 1
+        case "weekly": pendingTab = 1; showWeeklyReview = true
         case "records": pendingTab = 3
         default: pendingTab = 0
         }

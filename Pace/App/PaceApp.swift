@@ -10,9 +10,11 @@ struct PaceApp: App {
         let model = AppModel()
         _model = State(initialValue: model)
         notificationRouter.onOpen = { id in model.openActivity(id) }
+        notificationRouter.onRoute = { route in model.handle(url: URL(string: "pace://\(route)")!) }
         UNUserNotificationCenter.current().delegate = notificationRouter
         // Register the Health observer at launch so background deliveries are handled.
         BackgroundSync.start(model: model)
+        CloudBackup.start(model)
     }
 
     var body: some Scene {

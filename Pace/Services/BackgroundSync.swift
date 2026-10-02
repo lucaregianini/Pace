@@ -56,18 +56,61 @@ enum Notifier {
         let request = UNNotificationRequest(identifier: a.id.uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
     }
+
+    static let weeklyID = "weekly-summary"
+
+    /// Schedules (or refreshes) the Sunday 7 pm summary with the week's numbers so far. Re-run after every sync.
+    @MainActor
+    static func scheduleWeeklySummary(_ model: AppModel) {
+        let center = UNUserNotificationCenter.current()
+        guard model.user.weeklySummary, model.user.hasOnboarded else {
+            center.removePendingNotificationRequests(withIdentifiers: [weeklyID])
+            return
+        }
+        guard let review = Coach.weekReview(model) else { return }
+        let fmt = Fmt(units: model.user.units)
+        let cal = Calendar.current
+        var comps = DateComponents()
+        comps.weekday = 1
+        comps.hour = 19
+        guard let fire = cal.nextDate(after: Date(), matching: comps, matchingPolicy: .nextTime),
+              fire < review.end.addingTimeInterval(86400) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Your week in Pace"
+        var parts: [String] = []
+        let runs = review.activities.filter { $0.sport == .run }.count
+        if review.runDistance > 0 { parts.append("\(fmt.distanceWithUnit(review.runDistance, decimals: 1)) over \(runs) run\(runs == 1 ? "" : "s")") }
+        else if !review.activities.isEmpty { parts.append("\(review.activities.count) workout\(review.activities.count == 1 ? "" : "s")") }
+        if review.time > 0 { parts.append(fmt.durationShort(review.time)) }
+        if !review.prs.isEmpty { parts.append("\(review.prs.count) PR\(review.prs.count == 1 ? "" : "s") 🏆") }
+        content.body = (parts.isEmpty ? "" : parts.joined(separator: " · ") + ". ") + review.headline
+        content.sound = .default
+        content.userInfo = ["route": "weekly"]
+        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
+        Task {
+            let settings = await center.notificationSettings()
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+            try? await center.add(UNNotificationRequest(identifier: weeklyID, content: content, trigger: trigger))
+        }
+    }
 }
 
 /// Routes notification taps to the activity and shows banners while the app is open.
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     var onOpen: (@MainActor (UUID) -> Void)?
+    var onRoute: (@MainActor (String) -> Void)?
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard let s = response.notification.request.content.userInfo["activityID"] as? String, let id = UUID(uuidString: s) else { return }
+        let info = response.notification.request.content.userInfo
+        if let route = info["route"] as? String {
+            await MainActor.run { onRoute?(route) }
+            return
+        }
+        guard let s = info["activityID"] as? String, let id = UUID(uuidString: s) else { return }
         await MainActor.run { onOpen?(id) }
     }
 }

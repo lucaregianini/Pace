@@ -273,6 +273,8 @@ enum Route: Hashable {
     case trainingLog, goals, segments, yearInSport, gear, settings
     case plan
     case plannedWorkout(PlannedWorkout)
+    case racePacing
+    case weeklyReview(Date)
 }
 
 struct ActivityDestinations: ViewModifier {
@@ -293,6 +295,8 @@ struct ActivityDestinations: ViewModifier {
                 case .settings: SettingsView()
                 case .plan: PlanView()
                 case .plannedWorkout(let w): PlannedWorkoutView(workout: w)
+                case .racePacing: RacePacingView()
+                case .weeklyReview(let d): WeeklyReviewView(date: d)
                 }
             }
     }

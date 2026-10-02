@@ -155,5 +155,19 @@ struct HealthTrends: Codable, Sendable {
     var restingHR: [DatedValue] = []
     var hrv: [DatedValue] = []
     var weight: [DatedValue] = []
+    /// Hours asleep per night, dated by the morning you woke up.
+    var sleep: [DatedValue] = []
     var birthDate: Date?
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        vo2Max = (try? c.decodeIfPresent([DatedValue].self, forKey: .vo2Max)) ?? []
+        restingHR = (try? c.decodeIfPresent([DatedValue].self, forKey: .restingHR)) ?? []
+        hrv = (try? c.decodeIfPresent([DatedValue].self, forKey: .hrv)) ?? []
+        weight = (try? c.decodeIfPresent([DatedValue].self, forKey: .weight)) ?? []
+        sleep = (try? c.decodeIfPresent([DatedValue].self, forKey: .sleep)) ?? []
+        birthDate = try? c.decodeIfPresent(Date.self, forKey: .birthDate)
+    }
 }

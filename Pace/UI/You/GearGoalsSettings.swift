@@ -10,6 +10,7 @@ struct GearListView: View {
 
     var body: some View {
         List {
+            ShoeRotationSection()
             ForEach([false, true], id: \.self) { retired in
                 let items = model.user.gear.filter { $0.isRetired == retired }
                 if !items.isEmpty {
@@ -353,11 +354,36 @@ struct SettingsView: View {
                             model.user.notifyNewActivities = false
                         }
                     }))
+                Toggle("Weekly Summary", isOn: Binding(
+                    get: { model.user.weeklySummary },
+                    set: { on in
+                        model.user.weeklySummary = on
+                        if on {
+                            Task {
+                                model.user.weeklySummary = await Notifier.requestPermission()
+                                Notifier.scheduleWeeklySummary(model)
+                            }
+                        } else {
+                            Notifier.scheduleWeeklySummary(model)
+                        }
+                    }))
             } header: {
                 Text("Notifications")
             } footer: {
-                Text("When your Apple Watch saves a workout, Pace analyzes it in the background and tells you about new personal records.")
+                Text("When your Apple Watch saves a workout, Pace analyzes it in the background and tells you about new personal records. The weekly summary arrives Sunday evening.")
             }
+
+            if WatchWorkouts.isSupported {
+                Section {
+                    Toggle("Keep Plan on Apple Watch", isOn: $model.user.watchAutoSync)
+                } header: {
+                    Text("Apple Watch")
+                } footer: {
+                    Text("Sends your plan's next 7 days to the Workout app as guided workouts with pace or power alerts, and updates them when the coach moves a session.")
+                }
+            }
+
+            CloudBackupSection()
 
             Section {
                 LabeledContent("Data Source", value: model.user.useDemoData ? "Sample Data" : "Apple Health")
@@ -385,6 +411,37 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This reloads every workout from Apple Health and recomputes best efforts, zones and routes. It runs in the background.")
+        }
+    }
+}
+
+struct CloudBackupSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var restored: Bool?
+
+    var body: some View {
+        @Bindable var model = model
+        Section {
+            Toggle("iCloud Backup", isOn: $model.user.iCloudBackup)
+            switch CloudBackup.status(model.user) {
+            case .off: EmptyView()
+            case .unavailable:
+                Text("Sign in to iCloud in Settings to back up.").font(.footnote).foregroundStyle(.secondary)
+            case .tooLarge:
+                Text("Your data is too large for iCloud key-value storage.").font(.footnote).foregroundStyle(.red)
+            case .upToDate(let d):
+                LabeledContent("Last backup", value: CloudBackup.lastBackup == nil ? "Pending" : d.formatted(.relative(presentation: .named)))
+            }
+            if model.user.iCloudBackup && CloudBackup.isAvailable {
+                Button("Restore from iCloud") { restored = CloudBackup.restoreNow(model) }
+                if let restored {
+                    Text(restored ? "Restored." : "No backup found yet.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Backup")
+        } footer: {
+            Text("Backs up your titles, notes, merges, gear, goals, segments, plan and settings, and restores them on a new iPhone. Workouts themselves are in Apple Health.")
         }
     }
 }

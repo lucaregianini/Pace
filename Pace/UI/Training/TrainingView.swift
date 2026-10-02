@@ -5,11 +5,13 @@ struct TrainingView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
                     PlanSummaryCard()
+                    WeekInReviewCard()
                     TrainingStatusCard()
                     WeeklyEffortCard()
                     FitnessCard()
@@ -26,6 +28,13 @@ struct TrainingView: View {
             .background(Color.pageBackground)
             .navigationTitle("Training")
             .activityDestinations()
+            .sheet(isPresented: $model.showWeeklyReview) {
+                NavigationStack {
+                    WeeklyReviewView(date: Date())
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { model.showWeeklyReview = false } } }
+                        .activityDestinations()
+                }
+            }
         }
     }
 }

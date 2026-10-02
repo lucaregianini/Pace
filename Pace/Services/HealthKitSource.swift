@@ -24,6 +24,7 @@ actor HealthKitSource: ActivityDataSource {
         var read: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
         if let dob = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { read.insert(dob) }
         for id in Self.quantityIDs { read.insert(HKQuantityType(id)) }
+        read.insert(HKCategoryType(.sleepAnalysis))
         try await store.requestAuthorization(toShare: [], read: read)
     }
 
@@ -279,10 +280,47 @@ actor HealthKitSource: ActivityDataSource {
         t.restingHR = await rhr
         t.hrv = await hrv
         t.weight = await weight
+        t.sleep = await Self.sleep(store: store, days: 60)
         if let comps = try? store.dateOfBirthComponents() {
             t.birthDate = Calendar.current.date(from: comps)
         }
         return t
+    }
+
+    /// Hours asleep per night. Overlapping samples (Watch + iPhone + other apps) are merged so time isn't double counted.
+    private static func sleep(store: HKHealthStore, days: Int) async -> [DatedValue] {
+        let cal = Calendar.current
+        let end = Date()
+        guard let start = cal.date(byAdding: .day, value: -days, to: end) else { return [] }
+        let asleep: Set<Int> = [HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue, HKCategoryValueSleepAnalysis.asleepCore.rawValue,
+                                HKCategoryValueSleepAnalysis.asleepDeep.rawValue, HKCategoryValueSleepAnalysis.asleepREM.rawValue]
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis),
+                                         predicate: HKQuery.predicateForSamples(withStart: start, end: end, options: []))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        guard let samples = try? await descriptor.result(for: store) else { return [] }
+        // Night = the day you woke up; anything ending before 6 pm counts toward that morning.
+        var byNight: [Date: [(Date, Date)]] = [:]
+        for s in samples where asleep.contains(s.value) {
+            let night = cal.startOfDay(for: s.endDate.addingTimeInterval(6 * 3600))
+            byNight[night, default: []].append((s.startDate, s.endDate))
+        }
+        return byNight.map { night, intervals in
+            var total = 0.0
+            var current: (Date, Date)?
+            for iv in intervals.sorted(by: { $0.0 < $1.0 }) {
+                if let c = current, iv.0 <= c.1 {
+                    current = (c.0, max(c.1, iv.1))
+                } else {
+                    if let c = current { total += c.1.timeIntervalSince(c.0) }
+                    current = iv
+                }
+            }
+            if let c = current { total += c.1.timeIntervalSince(c.0) }
+            return DatedValue(date: night, value: total / 3600)
+        }
+        .filter { $0.value >= 1 }
+        .sorted { $0.date < $1.date }
     }
 
     private static func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, start: Date, end: Date, store: HKHealthStore) async -> [DatedValue] {

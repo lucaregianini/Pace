@@ -344,6 +344,7 @@ enum DemoGenerator {
             t.hrv.append(DatedValue(date: day, value: max(20, 48 + 16 * f + 9 * rng.gaussian())))
             if back % 4 == 0 { t.vo2Max.append(DatedValue(date: day, value: 46.5 + 5 * f + 0.4 * rng.gaussian())) }
             if back % 3 == 0 { t.weight.append(DatedValue(date: day, value: 73.5 - 1.8 * f + 0.35 * rng.gaussian())) }
+            if back <= 60 { t.sleep.append(DatedValue(date: day, value: max(4.5, min(9.5, 7.2 + 0.7 * rng.gaussian())))) }
         }
         t.birthDate = cal.date(byAdding: .year, value: -29, to: today)
         return t

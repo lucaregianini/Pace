@@ -140,6 +140,13 @@ struct UserData: Codable {
     var plan: TrainingPlan?
     var ftp: Double?
     var merges: [ActivityMerge] = []
+    /// Keep the plan's next 7 days on Apple Watch.
+    var watchAutoSync = false
+    /// Sunday-evening summary notification.
+    var weeklySummary = true
+    var iCloudBackup = true
+    /// Last change to anything that's backed up, for iCloud conflict resolution.
+    var modifiedAt: Date?
 
     init() {}
 
@@ -162,5 +169,9 @@ struct UserData: Codable {
         plan = try? c.decodeIfPresent(TrainingPlan.self, forKey: .plan)
         ftp = try? c.decodeIfPresent(Double.self, forKey: .ftp)
         merges = (try? c.decodeIfPresent([ActivityMerge].self, forKey: .merges)) ?? []
+        watchAutoSync = (try? c.decodeIfPresent(Bool.self, forKey: .watchAutoSync)) ?? false
+        weeklySummary = (try? c.decodeIfPresent(Bool.self, forKey: .weeklySummary)) ?? true
+        iCloudBackup = (try? c.decodeIfPresent(Bool.self, forKey: .iCloudBackup)) ?? true
+        modifiedAt = try? c.decodeIfPresent(Date.self, forKey: .modifiedAt)
     }
 }

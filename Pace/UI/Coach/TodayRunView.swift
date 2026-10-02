@@ -12,11 +12,27 @@ extension AppModel {
         let a = Coach.assess(self)
         if !ignorePlan, forcing == nil, scale == 1, let plan = user.plan, !plan.isFinished,
            let w = plan.workout(on: Date()), let week = plan.week(containing: Date()) {
-            var reasons = ["Week \(week.index + 1) of \(plan.weeks.count) · \(week.phase.name) phase. \(week.phase.focus)"]
-            if w.kind.isQuality && (a.status == .tired || a.status == .veryTired) {
-                reasons.append("⚠︎ You're \(a.title.lowercased()) today. If legs feel heavy, swap for an easy run — consistency beats one hard day.")
+            var reasons: [String] = []
+            if let note = w.note { reasons.append(note) }
+            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: plan.raceDate).day ?? 0
+            let context: String
+            switch plan.planKind {
+            case .attempt:
+                reasons.append(days == 0 ? "Attempt day. Warm up well and trust the preparation." : "\(days) day\(days == 1 ? "" : "s") to your \(plan.goal.distanceName) attempt. Each day is set from your projected form.")
+                context = "\(plan.displayName) · \(days == 0 ? "Today" : "in \(days)d")"
+            case .cycling:
+                reasons.append("Week \(week.index + 1) of \(plan.weeks.count) · \(week.phase.name). Builds toward \(plan.targetFTP.map { "\(Int($0)) W FTP" } ?? "a higher FTP").")
+                context = "FTP Builder · Week \(week.index + 1)"
+            case .race:
+                reasons.append("Week \(week.index + 1) of \(plan.weeks.count) · \(week.phase.name) phase. \(week.phase.focus)")
+                context = "\(plan.goal.distanceName) plan · Week \(week.index + 1)"
             }
-            return TodayPick(workout: w, reasons: reasons, planContext: "\(plan.goal.distanceName) plan · Week \(week.index + 1)")
+            if w.kind.isQuality && a.isFatigued && w.kind != .race {
+                reasons.append("⚠︎ You're \(a.title.lowercased()) today. If legs feel heavy, swap for an easy session — consistency beats one hard day.")
+            } else if a.isFatigued, let note = a.recoveryNote {
+                reasons.append(note)
+            }
+            return TodayPick(workout: w, reasons: reasons, planContext: context)
         }
         let s = Coach.suggestToday(a, forcing: forcing, scale: scale)
         return TodayPick(workout: s.workout, reasons: s.reasons, planContext: nil)
@@ -50,7 +66,7 @@ struct TodayRunCard: View {
                         if w.kind == .rest {
                             Text("Take it easy today").font(.subheadline).foregroundStyle(.secondary)
                         } else {
-                            Text([fmt.distanceWithUnit(w.distance, decimals: 1), fmt.paceRange(w.fast, w.slow)].compactMap { $0 }.joined(separator: " · "))
+                            Text(fmt.workoutSummary(w))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
@@ -168,6 +184,17 @@ struct ReadinessCard: View {
                 StatTile(label: "Weekly Avg", value: fmt.distance(a.weeklyAvg4, decimals: 0), unit: fmt.distLabel)
                 StatTile(label: "Form", value: a.form.map { "\(Int($0.rounded()))" } ?? "–")
                 StatTile(label: "VDOT", value: String(format: "%.1f", a.vdot))
+            }
+            if a.sleepLast != nil || a.hrvToday != nil || a.rhrToday != nil {
+                Divider()
+                StatRow {
+                    StatTile(label: "Sleep", value: a.sleepLast.map { String(format: "%.1f", $0) } ?? "–", unit: a.sleepLast == nil ? nil : "h")
+                    StatTile(label: "HRV", value: a.hrvToday.map { "\(Int($0.rounded()))" } ?? "–", unit: a.hrvToday == nil ? nil : "ms")
+                    StatTile(label: "Resting HR", value: a.rhrToday.map { "\(Int($0.rounded()))" } ?? "–", unit: a.rhrToday == nil ? nil : "bpm")
+                }
+                if !a.recoverySignals.isEmpty {
+                    Text(a.recoverySignals.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .card()

@@ -49,6 +49,9 @@ struct ActivityDetailView: View {
                 ActivityStatsGrid(activity: a, detail: detail)
 
                 if let detail {
+                    if Coach.isRace(a, model: model), detail.distance.count > 1 {
+                        RaceReportCard(activity: a, detail: detail)
+                    }
                     if a.sport == .run || (a.sport.usesPace && a.hasDistance), detail.distance.count > 1 {
                         RunAnalysisLinkCard(activity: a, detail: detail)
                     }

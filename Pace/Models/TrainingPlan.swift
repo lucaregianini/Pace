@@ -1,7 +1,9 @@
 import SwiftUI
 
 enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
-    case rest, recovery, easy, strides, long, progression, tempo, threshold, intervals, hills, racePace, race
+    case rest, recovery, easy, steady, strides, long, progression, tempo, threshold, intervals, hills, racePace, race
+    // Cycling
+    case rideRecovery, rideEndurance, rideTempo, sweetSpot, rideThreshold, rideVO2, ftpTest
 
     var id: String { rawValue }
 
@@ -10,6 +12,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         case .rest: "Rest Day"
         case .recovery: "Recovery Run"
         case .easy: "Easy Run"
+        case .steady: "Steady Run"
         case .strides: "Easy + Strides"
         case .long: "Long Run"
         case .progression: "Progression Run"
@@ -19,6 +22,13 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         case .hills: "Hill Repeats"
         case .racePace: "Race-Pace Workout"
         case .race: "Race Day"
+        case .rideRecovery: "Recovery Ride"
+        case .rideEndurance: "Endurance Ride"
+        case .rideTempo: "Tempo Ride"
+        case .sweetSpot: "Sweet Spot Intervals"
+        case .rideThreshold: "Threshold Intervals"
+        case .rideVO2: "VO₂max Intervals"
+        case .ftpTest: "FTP Test"
         }
     }
 
@@ -27,6 +37,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         case .rest: "bed.double.fill"
         case .recovery: "leaf.fill"
         case .easy: "figure.run"
+        case .steady: "figure.run.circle.fill"
         case .strides: "hare.fill"
         case .long: "road.lanes"
         case .progression: "chart.line.uptrend.xyaxis"
@@ -36,6 +47,13 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         case .hills: "mountain.2.fill"
         case .racePace: "flag.fill"
         case .race: "flag.checkered"
+        case .rideRecovery: "leaf.fill"
+        case .rideEndurance: "bicycle"
+        case .rideTempo: "speedometer"
+        case .sweetSpot: "scope"
+        case .rideThreshold: "gauge.with.dots.needle.67percent"
+        case .rideVO2: "bolt.fill"
+        case .ftpTest: "bolt.horizontal.circle.fill"
         }
     }
 
@@ -44,6 +62,13 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         case .rest: .gray
         case .recovery: .mint
         case .easy, .strides: .green
+        case .steady: .cyan
+        case .rideRecovery: .mint
+        case .rideEndurance: .green
+        case .rideTempo: .cyan
+        case .sweetSpot, .rideThreshold: .orange
+        case .rideVO2: .red
+        case .ftpTest: .yellow
         case .long: .blue
         case .progression: .teal
         case .tempo, .threshold: .orange
@@ -53,7 +78,15 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var isQuality: Bool { [.tempo, .threshold, .intervals, .hills, .racePace, .progression, .race].contains(self) }
+    var isQuality: Bool {
+        [.tempo, .threshold, .intervals, .hills, .racePace, .progression, .race,
+         .rideTempo, .sweetSpot, .rideThreshold, .rideVO2, .ftpTest].contains(self)
+    }
+
+    /// Easy kinds a hard session can trade places with.
+    var isEasy: Bool { [.easy, .strides, .recovery, .steady, .rideEndurance, .rideRecovery].contains(self) }
+
+    var isRide: Bool { [.rideRecovery, .rideEndurance, .rideTempo, .sweetSpot, .rideThreshold, .rideVO2, .ftpTest].contains(self) }
 
     /// Kinds the user can pick for a one-off run.
     static let selectable: [WorkoutKind] = [.recovery, .easy, .strides, .long, .progression, .tempo, .threshold, .intervals, .hills]
@@ -78,6 +111,12 @@ struct WorkoutStep: Codable, Hashable, Identifiable {
     var recoveryText: String?
     /// Heart-rate zone hint, 1–5.
     var zone: Int?
+    /// Target power range (W), for rides.
+    var powerLow: Double?
+    var powerHigh: Double?
+    /// Recovery between repeats, for guided Watch workouts.
+    var recoveryMeters: Double?
+    var recoverySeconds: Double?
 }
 
 struct PlannedWorkout: Codable, Hashable, Identifiable {
@@ -91,6 +130,15 @@ struct PlannedWorkout: Codable, Hashable, Identifiable {
     /// Main target speed range (m/s).
     var fast: Double?
     var slow: Double?
+    /// Planned seconds (rides are time-based).
+    var duration: Double?
+    /// Why the coach changed this day (fatigue, a missed session…).
+    var note: String?
+    /// Set once a missed session has been rescheduled or dropped.
+    var missHandled: Bool?
+
+    var isRide: Bool { kind.isRide }
+    var sport: Sport { isRide ? .ride : .run }
 }
 
 enum PlanPhase: String, Codable, Hashable {
@@ -166,8 +214,18 @@ struct PlanGoal: Codable, Hashable {
     var targetTime: Double?
 }
 
+enum PlanKind: String, Codable, Hashable {
+    /// Multi-week build to a race.
+    case race
+    /// A few days of preparation timed to your current form, ending in a PR attempt.
+    case attempt
+    /// Cycling block to raise FTP.
+    case cycling
+}
+
 struct TrainingPlan: Codable, Hashable, Identifiable {
     var id = UUID()
+    var kind: PlanKind?
     var goal: PlanGoal
     var createdAt: Date
     var startDate: Date
@@ -180,6 +238,21 @@ struct TrainingPlan: Codable, Hashable, Identifiable {
     var startWeekly: Double
     var peakWeekly: Double
     var weeks: [PlanWeek]
+    /// Attempt plans: re-time the attempt to your form every day.
+    var autoTiming: Bool?
+    /// Cycling plans.
+    var startFTP: Double?
+    var targetFTP: Double?
+
+    var planKind: PlanKind { kind ?? .race }
+
+    var displayName: String {
+        switch planKind {
+        case .race: "\(goal.distanceName) Plan"
+        case .attempt: "\(goal.distanceName) \(goal.kind == .pr ? "PR Attempt" : "Time Trial")"
+        case .cycling: "FTP Builder"
+        }
+    }
 
     var allWorkouts: [PlannedWorkout] { weeks.flatMap(\.workouts) }
 
@@ -196,6 +269,20 @@ struct TrainingPlan: Codable, Hashable, Identifiable {
         return allWorkouts.first { cal.isDate($0.date, inSameDayAs: date) }
     }
 
+    /// (week, day) index of the workout on a date.
+    func index(on date: Date) -> (Int, Int)? {
+        let cal = Calendar.current
+        for (wi, w) in weeks.enumerated() {
+            if let di = w.workouts.firstIndex(where: { cal.isDate($0.date, inSameDayAs: date) }) { return (wi, di) }
+        }
+        return nil
+    }
+
+    subscript(_ i: (Int, Int)) -> PlannedWorkout {
+        get { weeks[i.0].workouts[i.1] }
+        set { weeks[i.0].workouts[i.1] = newValue }
+    }
+
     var isFinished: Bool { Date() > Calendar.current.date(byAdding: .day, value: 1, to: raceDate) ?? raceDate }
 }
 
@@ -207,9 +294,15 @@ struct RaceDistance: Identifiable, Hashable {
     let effortID: String?
 
     static let all: [RaceDistance] = [
+        .init(id: "mile", name: "1 Mile", meters: 1609.344, effortID: "1mi"),
         .init(id: "5k", name: "5K", meters: 5000, effortID: "5k"),
         .init(id: "10k", name: "10K", meters: 10000, effortID: "10k"),
         .init(id: "half", name: "Half Marathon", meters: 21097.5, effortID: "half"),
         .init(id: "marathon", name: "Marathon", meters: 42195, effortID: "marathon"),
     ]
+
+    /// Distances that build into a multi-week race plan.
+    static let planDistances = all.filter { $0.id != "mile" }
+    /// Distances suited to a short peak-and-attempt block.
+    static let attemptDistances = all.filter { $0.id != "marathon" }
 }

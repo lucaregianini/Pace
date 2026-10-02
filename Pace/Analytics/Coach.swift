@@ -18,6 +18,17 @@ struct RunnerAssessment {
     var daysSinceLong: Int?
     var daysSinceQuality: Int?
     var thisWeekDistance: Double
+    /// Recovery signals from Apple Health.
+    var sleepLast: Double? = nil
+    var sleepAvg7: Double? = nil
+    var hrvToday: Double? = nil
+    var hrvBaseline: Double? = nil
+    var rhrToday: Double? = nil
+    var rhrBaseline: Double? = nil
+    /// Why recovery signals lowered readiness (nil when they didn't).
+    var recoveryNote: String? = nil
+    /// Short recovery observations, positive or negative.
+    var recoverySignals: [String] = []
 
     var title: String {
         switch status {
@@ -52,7 +63,10 @@ struct RunnerAssessment {
     }
 
     var message: String {
-        switch status {
+        if let recoveryNote, status == .tired || status == .veryTired || status == .ready {
+            return recoveryNote + (status == .ready ? " Train, but keep the effort in check." : " Keep today easy.")
+        }
+        return switch status {
         case .newRunner: "No runs found yet. Plans start gently and build from zero."
         case .detrained:
             "Your last run was \(daysSinceLastRun.map { "\($0) days" } ?? "a while") ago and recent volume is well below your norm. We'll rebuild gradually."
@@ -62,6 +76,8 @@ struct RunnerAssessment {
         case .fresh: "You're well rested — a great day for a quality session or long run."
         }
     }
+
+    var isFatigued: Bool { status == .tired || status == .veryTired }
 }
 
 /// Training paces derived from a VDOT.
@@ -133,21 +149,77 @@ enum Coach {
             status = .ready
         }
 
-        return RunnerAssessment(
+        var result = RunnerAssessment(
             status: status, daysSinceLastRun: daysSinceLast, weeklyAvg4: w4, weeklyAvg12: w12,
             runsPerWeek4: Double(recent4.count) / 4, longest4: longest4, typicalRun: max(typical, 3000),
             vdot: vdot, vdotSource: source, form: form, hoursSinceHard: hoursSinceHard,
             daysSinceLong: daysSince(lastLong?.start), daysSinceQuality: daysSince(lastHard?.start),
             thisWeekDistance: runs.filter { $0.start >= weekStart }.reduce(0) { $0 + $1.distance }
         )
+        applyRecovery(&result, trends: model.trends, now: now)
+        return result
+    }
+
+    /// Sleep, HRV and resting HR versus your own baselines. Two or more poor signals lower readiness one step.
+    static func applyRecovery(_ a: inout RunnerAssessment, trends t: HealthTrends, now: Date) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        func latest(_ v: [DatedValue], within days: Int) -> DatedValue? {
+            v.last.flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: $0.date), to: today).day ?? 99 <= days ? $0 : nil }
+        }
+        func baseline(_ v: [DatedValue], excluding d: Date?) -> Double? {
+            let from = cal.date(byAdding: .day, value: -30, to: today) ?? today
+            let vals = v.filter { $0.date >= from && $0.date != d }.map(\.value)
+            return vals.count >= 7 ? vals.reduce(0, +) / Double(vals.count) : nil
+        }
+        var poor: [String] = []
+        var good: [String] = []
+        if let s = latest(t.sleep, within: 0) {
+            a.sleepLast = s.value
+            let week = t.sleep.filter { $0.date < s.date && $0.date >= (cal.date(byAdding: .day, value: -7, to: today) ?? today) }.map(\.value)
+            a.sleepAvg7 = week.isEmpty ? nil : week.reduce(0, +) / Double(week.count)
+            let h = String(format: "%.1f", s.value)
+            if s.value < 6 || (a.sleepAvg7.map { s.value < $0 - 1.25 } ?? false) { poor.append("you slept \(h) h") }
+            else if s.value >= 7.5 { good.append("Good sleep (\(h) h)") }
+        }
+        if let h = latest(t.hrv, within: 1), let b = baseline(t.hrv, excluding: h.date) {
+            a.hrvToday = h.value; a.hrvBaseline = b
+            let pct = Int(((h.value / b - 1) * 100).rounded())
+            if h.value < b * 0.88 { poor.append("HRV is \(abs(pct))% below your baseline") }
+            else if h.value > b * 1.05 { good.append("HRV \(pct)% above baseline") }
+        }
+        if let r = latest(t.restingHR, within: 1), let b = baseline(t.restingHR, excluding: r.date) {
+            a.rhrToday = r.value; a.rhrBaseline = b
+            let diff = Int((r.value - b).rounded())
+            if r.value > b + 4 { poor.append("resting HR is \(diff) bpm above normal") }
+            else if r.value <= b - 1 { good.append("Resting HR normal") }
+        }
+        a.recoverySignals = poor.map { $0.prefix(1).uppercased() + $0.dropFirst() } + good
+        guard poor.count >= 2 else {
+            if poor.count == 1, a.status == .fresh { a.status = .ready }
+            return
+        }
+        let before = a.status
+        switch a.status {
+        case .fresh: a.status = .ready
+        case .ready: a.status = .tired
+        case .tired: a.status = .veryTired
+        default: break
+        }
+        if a.status != before {
+            let list = poor.count > 2 ? poor.dropLast().joined(separator: ", ") + " and " + poor.last! : poor.joined(separator: " and ")
+            a.recoveryNote = "Your body isn't fully recovered: " + list + "."
+        }
     }
 
     // MARK: Workout builders
 
     static func step(_ kind: StepKind, _ label: String, distance: Double? = nil, duration: Double? = nil, repeats: Int = 1,
-                     pace: (Double, Double)? = nil, recovery: String? = nil, zone: Int? = nil) -> WorkoutStep {
+                     pace: (Double, Double)? = nil, recovery: String? = nil, zone: Int? = nil,
+                     recoveryMeters: Double? = nil, recoverySeconds: Double? = nil, power: (Double, Double)? = nil) -> WorkoutStep {
         WorkoutStep(kind: kind, label: label, distance: distance, duration: duration, repeats: repeats,
-                    fast: pace?.0, slow: pace?.1, recoveryText: recovery, zone: zone)
+                    fast: pace?.0, slow: pace?.1, recoveryText: recovery, zone: zone,
+                    powerLow: power?.0, powerHigh: power?.1, recoveryMeters: recoveryMeters, recoverySeconds: recoverySeconds)
     }
 
     static func total(_ steps: [WorkoutStep], paces: TrainingPaces) -> Double {
@@ -175,9 +247,16 @@ enum Coach {
         case .easy:
             steps = [step(.run, "Easy", distance: round100(d), pace: p.easy, zone: 2)]
             purpose = "Aerobic base. Fully conversational; the pace should feel comfortable throughout."
+        case .steady:
+            let steady = (p.marathon.1 * 0.98, p.easy.0)
+            steps = [step(.run, "Easy", distance: 1500, pace: p.easy, zone: 2),
+                     step(.run, "Steady", distance: round100(max(1500, d - 2500)), pace: steady, zone: 3),
+                     step(.cooldown, "Easy", distance: 1000, pace: p.easy, zone: 2)]
+            main = steady
+            purpose = "A normal, moderate run — a bit quicker than easy. Keeps the engine ticking without digging a hole."
         case .strides:
             steps = [step(.run, "Easy", distance: round100(max(3000, d - 600)), pace: p.easy, zone: 2),
-                     step(.work, "Strides", duration: 20, repeats: 6, pace: p.repetition, recovery: "Walk/jog back 60 s", zone: 4)]
+                     step(.work, "Strides", duration: 20, repeats: 6, pace: p.repetition, recovery: "Walk/jog back 60 s", zone: 4, recoverySeconds: 60)]
             purpose = "Easy aerobic running plus short relaxed strides to sharpen form and leg speed."
         case .long:
             let f = max(0, min(0.4, longFinishFraction))
@@ -206,7 +285,7 @@ enum Coach {
         case .threshold:
             let reps = max(3, min(6, Int((d - 3500) / 1600)))
             steps = [step(.warmup, "Warm-up", distance: 2000, pace: p.easy, zone: 2),
-                     step(.work, "Threshold reps", distance: 1600, repeats: reps, pace: p.threshold, recovery: "60 s easy jog", zone: 4),
+                     step(.work, "Threshold reps", distance: 1600, repeats: reps, pace: p.threshold, recovery: "60 s easy jog", zone: 4, recoverySeconds: 60),
                      step(.cooldown, "Cool-down", distance: 1500, pace: p.recovery, zone: 1)]
             main = p.threshold
             purpose = "Cruise intervals at threshold with short rests — lots of quality time at a controlled effort."
@@ -214,14 +293,14 @@ enum Coach {
             let rep: Double = p.vdot >= 50 ? 1000 : 800
             let reps = max(4, min(8, Int((d - 4000) / (rep + 400))))
             steps = [step(.warmup, "Warm-up", distance: 2500, pace: p.easy, zone: 2),
-                     step(.work, "Intervals", distance: rep, repeats: reps, pace: p.interval, recovery: "400 m easy jog", zone: 5),
+                     step(.work, "Intervals", distance: rep, repeats: reps, pace: p.interval, recovery: "400 m easy jog", zone: 5, recoveryMeters: 400),
                      step(.cooldown, "Cool-down", distance: 1500, pace: p.recovery, zone: 1)]
             main = p.interval
             purpose = "Hard reps at VO₂max pace — boosts your aerobic ceiling and 5K/10K speed."
         case .hills:
             let reps = p.vdot >= 45 ? 10 : 8
             steps = [step(.warmup, "Warm-up", distance: 2500, pace: p.easy, zone: 2),
-                     step(.work, "Hill repeats", duration: 60, repeats: reps, recovery: "Jog back down", zone: 4),
+                     step(.work, "Hill repeats", duration: 60, repeats: reps, recovery: "Jog back down", zone: 4, recoverySeconds: 90),
                      step(.cooldown, "Cool-down", distance: 2000, pace: p.recovery, zone: 1)]
             main = p.interval
             purpose = "Uphill efforts at a hard but controlled effort — strength and power with low impact."
@@ -230,7 +309,7 @@ enum Coach {
             let rep: Double = (goalSpeed.map { _ in d } ?? d) > 14000 ? 3000 : 1000
             let reps = max(3, min(rep >= 3000 ? 4 : 6, Int((d - 3500) / (rep + 300))))
             steps = [step(.warmup, "Warm-up", distance: 2000, pace: p.easy, zone: 2),
-                     step(.work, "Goal pace", distance: rep, repeats: reps, pace: (g * 1.02, g * 0.99), recovery: "90 s easy jog", zone: 4),
+                     step(.work, "Goal pace", distance: rep, repeats: reps, pace: (g * 1.02, g * 0.99), recovery: "90 s easy jog", zone: 4, recoverySeconds: 90),
                      step(.cooldown, "Cool-down", distance: 1500, pace: p.recovery, zone: 1)]
             main = (g * 1.02, g * 0.99)
             purpose = "Rehearse goal race pace so it feels familiar and controlled on race day."
@@ -240,10 +319,66 @@ enum Coach {
                      step(.work, "Race", distance: d, pace: (g * 1.01, g * 0.99), zone: 4)]
             main = (g * 1.01, g * 0.99)
             purpose = "Race day. Start controlled, settle into goal pace, and finish strong."
+        case .rideRecovery, .rideEndurance, .rideTempo, .sweetSpot, .rideThreshold, .rideVO2, .ftpTest:
+            return buildRide(kind, minutes: d / 1000 * 3, ftp: nil, date: date)
         }
         let dist = kind == .race ? d : total(steps, paces: p)
         return PlannedWorkout(date: date, kind: kind, title: kind.name, purpose: purpose, distance: dist, steps: steps,
                               fast: main.0, slow: main.1)
+    }
+
+    /// Time- and power-based ride. `ftp` nil gives heart-rate guidance only.
+    static func buildRide(_ kind: WorkoutKind, minutes: Double, ftp: Double?, date: Date) -> PlannedWorkout {
+        func pw(_ lo: Double, _ hi: Double) -> (Double, Double)? { ftp.map { (($0 * lo).rounded(), ($0 * hi).rounded()) } }
+        let total = max(30, minutes) * 60
+        var steps: [WorkoutStep] = []
+        var purpose = ""
+        func wu(_ m: Double = 10) -> WorkoutStep { step(.warmup, "Warm-up", duration: m * 60, zone: 2, power: pw(0.5, 0.65)) }
+        func cd(_ m: Double = 10) -> WorkoutStep { step(.cooldown, "Cool-down", duration: m * 60, zone: 1, power: pw(0.4, 0.55)) }
+        switch kind {
+        case .rideRecovery:
+            steps = [step(.run, "Very easy spin", duration: total, zone: 1, power: pw(0.4, 0.55))]
+            purpose = "Spin the legs out. Light pressure on the pedals, high cadence."
+        case .rideEndurance:
+            steps = [step(.run, "Endurance", duration: total, zone: 2, power: pw(0.56, 0.75))]
+            purpose = "Zone 2 aerobic base — the foundation of a higher FTP. Steady and conversational."
+        case .rideTempo:
+            let work = max(20, min(60, minutes - 25)) * 60
+            steps = [wu(), step(.work, "Tempo", duration: work, zone: 3, power: pw(0.76, 0.87)), cd(max(10, (minutes - 10 - work / 60).rounded()))]
+            purpose = "Sustained tempo: comfortably hard, builds muscular endurance."
+        case .sweetSpot:
+            let reps = minutes >= 75 ? 3 : 2
+            let len: Double = minutes >= 90 ? 20 : minutes >= 60 ? 15 : 12
+            steps = [wu(), step(.work, "Sweet spot", duration: len * 60, repeats: reps, recovery: "5 min easy", zone: 4,
+                                recoverySeconds: 300, power: pw(0.88, 0.94)), cd()]
+            purpose = "Just under threshold — the most FTP gain per unit of fatigue."
+        case .rideThreshold:
+            let reps = minutes >= 80 ? 3 : 2
+            steps = [wu(15), step(.work, "Threshold", duration: (minutes >= 80 ? 15 : 12) * 60, repeats: reps, recovery: "5 min easy", zone: 4,
+                                  recoverySeconds: 300, power: pw(0.95, 1.02)), cd()]
+            purpose = "Efforts right at FTP. Raises the power you can hold for an hour."
+        case .rideVO2:
+            steps = [wu(15), step(.work, "VO₂max", duration: 240, repeats: 5, recovery: "4 min easy", zone: 5,
+                                  recoverySeconds: 240, power: pw(1.08, 1.18)), cd()]
+            purpose = "Hard 4-minute efforts. Lifts your aerobic ceiling so threshold has room to grow."
+        case .ftpTest:
+            steps = [step(.warmup, "Warm-up", duration: 900, zone: 2, power: pw(0.5, 0.65)),
+                     step(.work, "Openers", duration: 60, repeats: 3, recovery: "1 min easy", zone: 4, recoverySeconds: 60, power: pw(1.0, 1.1)),
+                     step(.run, "Easy", duration: 300, zone: 1, power: pw(0.45, 0.55)),
+                     step(.work, "20-min all-out", duration: 1200, zone: 5),
+                     step(.cooldown, "Cool-down", duration: 600, zone: 1)]
+            purpose = "Ride the 20 minutes as hard as you can sustain — start a touch conservative. Pace sets your FTP to 95% of the 20-minute average power automatically."
+        default:
+            steps = [step(.run, "Endurance", duration: total, zone: 2, power: pw(0.56, 0.75))]
+        }
+        let secs = steps.reduce(0.0) { acc, s in
+            acc + (s.duration ?? 0) * Double(s.repeats) + (s.recoverySeconds ?? 0) * Double(max(0, s.repeats - 1))
+        }
+        let main = steps.first { $0.kind == .work } ?? steps.first
+        var w = PlannedWorkout(date: date, kind: kind, title: kind.name, purpose: purpose, distance: 0, steps: steps)
+        w.duration = secs
+        if let lo = main?.powerLow, let hi = main?.powerHigh { w.purpose += " Target \(Int(lo))–\(Int(hi)) W." }
+        return w
     }
 
     // MARK: Today's run
@@ -314,6 +449,7 @@ enum Coach {
                 reasons.append("⚠︎ You're fatigued — consider shortening it or going easy.")
             }
         }
+        if let note = a.recoveryNote, forcing == nil { reasons.insert(note, at: min(1, reasons.count)) }
         d *= scale
         reasons.append("Paces are based on VDOT \(String(format: "%.1f", a.vdot)) (\(a.vdotSource.lowercased())).")
         let w = build(kind, distance: max(2000, d), paces: p, goalSpeed: nil, date: Calendar.current.startOfDay(for: now))
@@ -515,8 +651,8 @@ enum Coach {
     static func completedRun(for w: PlannedWorkout, model: AppModel) -> ActivitySummary? {
         guard w.kind != .rest else { return nil }
         let cal = Calendar.current
-        return model.activities.filter { $0.sport == .run && cal.isDate($0.start, inSameDayAs: w.date) }
-            .max { $0.distance < $1.distance }
+        return model.activities.filter { $0.sport == w.sport && cal.isDate($0.start, inSameDayAs: w.date) }
+            .max { $0.movingTime < $1.movingTime }
     }
 
     @MainActor

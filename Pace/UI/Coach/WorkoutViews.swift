@@ -18,6 +18,76 @@ extension Fmt {
         guard let fast, let slow, fast > 0, slow > 0 else { return nil }
         return "\(pace(fast))–\(pace(slow)) /\(distLabel)"
     }
+
+    func powerRange(_ lo: Double?, _ hi: Double?) -> String? {
+        guard let lo, let hi, lo > 0 else { return nil }
+        return "\(Int(lo))–\(Int(hi)) W"
+    }
+
+    /// One-line summary: "6.2 mi · 8:00–8:40 /mi" or "1h 15m · 180–200 W".
+    func workoutSummary(_ w: PlannedWorkout, targets: Bool = true) -> String {
+        if w.isRide {
+            let main = w.steps.first { $0.kind == .work } ?? w.steps.first
+            return [w.duration.map { durationShort($0) }, targets ? powerRange(main?.powerLow, main?.powerHigh) : nil]
+                .compactMap { $0 }.joined(separator: " · ")
+        }
+        return [distanceWithUnit(w.distance, decimals: 1), targets ? paceRange(w.fast, w.slow) : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Weekly volume for a plan (hours for cycling plans).
+    func planVolume(_ v: Double, plan: TrainingPlan) -> (String, String) {
+        plan.planKind == .cycling ? (String(format: "%.1f", v / 3600), "h") : (distance(v, decimals: 0), distLabel)
+    }
+}
+
+/// Coach's note on a workout that was moved or changed.
+struct CoachNoteLabel: View {
+    let note: String
+    var body: some View {
+        Label(note, systemImage: "arrow.triangle.2.circlepath")
+            .font(.footnote)
+            .foregroundStyle(Color.brand)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// Sends a workout to the Workout app on Apple Watch.
+struct SendToWatchButton: View {
+    let workout: PlannedWorkout
+    @State private var state: SendState = .idle
+
+    enum SendState: Equatable { case idle, sending, sent, failed(String) }
+
+    var body: some View {
+        if WatchWorkouts.isSupported && workout.kind != .rest {
+            VStack(alignment: .leading, spacing: 6) {
+                Button {
+                    state = .sending
+                    Task {
+                        do { try await WatchWorkouts.send(workout); state = .sent }
+                        catch { state = .failed(error.localizedDescription) }
+                    }
+                } label: {
+                    Label(state == .sent ? "Sent to Apple Watch" : "Send to Apple Watch",
+                          systemImage: state == .sent ? "checkmark.circle.fill" : "applewatch")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .disabled(state == .sending || state == .sent)
+                switch state {
+                case .sent:
+                    Text("Open the Workout app on your Watch — it's under scheduled workouts with pace\(workout.isRide ? "/power" : "") alerts for every step.")
+                        .font(.caption).foregroundStyle(.secondary)
+                case .failed(let msg):
+                    Text(msg).font(.caption).foregroundStyle(.red)
+                default:
+                    EmptyView()
+                }
+            }
+        }
+    }
 }
 
 /// Step-by-step structure of a workout.
@@ -40,6 +110,9 @@ struct WorkoutStepsView: View {
                         Text(title(s)).font(.subheadline.weight(.semibold))
                         if let range = fmt.paceRange(s.fast, s.slow) {
                             Label(range, systemImage: "speedometer").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let watts = fmt.powerRange(s.powerLow, s.powerHigh) {
+                            Label(watts, systemImage: "bolt.fill").font(.footnote).foregroundStyle(.secondary)
                         }
                         HStack(spacing: 10) {
                             if let z = s.zone {
@@ -95,14 +168,28 @@ struct WorkoutDetailContent: View {
                 }
                 if workout.kind != .rest {
                     StatRow {
-                        StatTile(label: "Distance", value: fmt.distance(workout.distance, decimals: 1), unit: fmt.distLabel)
-                        if let fast = workout.fast, let slow = workout.slow {
-                            StatTile(label: "Target Pace", value: "\(fmt.pace(fast))–\(fmt.pace(slow))", unit: "/\(fmt.distLabel)")
-                            StatTile(label: "Est. Time", value: fmt.durationShort(workout.distance / ((fast + slow) / 2)))
+                        if workout.isRide {
+                            StatTile(label: "Duration", value: fmt.durationShort(workout.duration ?? 0))
+                            let main = workout.steps.first { $0.kind == .work }
+                            if let lo = main?.powerLow, let hi = main?.powerHigh {
+                                StatTile(label: "Target Power", value: "\(Int(lo))–\(Int(hi))", unit: "W")
+                            } else if let z = main?.zone {
+                                StatTile(label: "Target", value: "Zone \(z)")
+                            }
+                        } else {
+                            StatTile(label: "Distance", value: fmt.distance(workout.distance, decimals: 1), unit: fmt.distLabel)
+                            if let fast = workout.fast, let slow = workout.slow {
+                                StatTile(label: "Target Pace", value: "\(fmt.pace(fast))–\(fmt.pace(slow))", unit: "/\(fmt.distLabel)")
+                                StatTile(label: "Est. Time", value: fmt.durationShort(workout.distance / ((fast + slow) / 2)))
+                            }
                         }
                     }
                 }
+                if let note = workout.note { CoachNoteLabel(note: note) }
                 Text(workout.purpose).font(.subheadline).foregroundStyle(.secondary)
+                if completed == nil, workout.date >= Calendar.current.startOfDay(for: Date()) {
+                    SendToWatchButton(workout: workout)
+                }
             }
             .card()
 
