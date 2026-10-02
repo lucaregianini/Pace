@@ -6,8 +6,10 @@ enum SnapshotRenderer {
     @MainActor private static let memory = NSCache<NSString, UIImage>()
 
     private static var directory: URL {
-        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("snapshots", isDirectory: true)
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        // Versioned so a palette change re-renders routes; the old folder is removed.
+        try? FileManager.default.removeItem(at: base.appendingPathComponent("snapshots", isDirectory: true))
+        let url = base.appendingPathComponent("snapshots-v2", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

@@ -175,7 +175,9 @@ struct RunAnalysisView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(RunMetric.allCases.filter { points[$0] != nil }) { m in
-                        SyncedMetricChart(metric: m, points: points[m]!, maxX: maxX, selection: $selection)
+                        if let pts = points[m] {
+                            SyncedMetricChart(metric: m, points: pts, maxX: maxX, selection: $selection)
+                        }
                     }
                     Text("Drag across any chart — every chart and the map follow your finger.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -286,7 +288,7 @@ struct SyncedMetricChart: View {
                 if metric == .grade {
                     ForEach(points) { p in
                         BarMark(x: .value("Distance", p.x), yStart: .value("Zero", 0), yEnd: .value("Grade", p.y), width: .fixed(1.6))
-                            .foregroundStyle(p.y >= 0 ? Color.orange.opacity(0.8) : Color.teal.opacity(0.8))
+                            .foregroundStyle(p.y >= 0 ? Color.orange.opacity(0.8) : Color.blue.opacity(0.8))
                     }
                 } else {
                     ForEach(points) { p in

@@ -12,7 +12,7 @@ struct EffortTrendChart: View {
         Chart {
             ForEach(Array(sorted.enumerated()), id: \.offset) { _, p in
                 PointMark(x: .value("Date", p.0), y: .value("Time", -p.1))
-                    .foregroundStyle(p.1 == best ? Color.orange : Color.brand.opacity(0.75))
+                    .foregroundStyle(p.1 == best ? Color.brandDeep : Color.brand.opacity(0.75))
                     .symbolSize(p.1 == best ? 90 : 35)
             }
             if sorted.count > 2 {
@@ -24,7 +24,7 @@ struct EffortTrendChart: View {
             }
             if let best {
                 RuleMark(y: .value("PR", -best))
-                    .foregroundStyle(Color.orange.opacity(0.6))
+                    .foregroundStyle(Color.brandDeep.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
         }

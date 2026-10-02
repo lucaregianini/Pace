@@ -96,7 +96,7 @@ struct FitnessCard: View {
                     } else {
                         legend("Fitness", .brand)
                         legend("Fatigue", .purple)
-                        legend("Form", .teal)
+                        legend("Form", .indigo)
                         Spacer()
                     }
                 }
@@ -122,7 +122,7 @@ struct FitnessCard: View {
 
                 Chart(pts) { p in
                     BarMark(x: .value("Date", p.date, unit: .day), y: .value("Form", p.form))
-                        .foregroundStyle(p.form >= 0 ? Color.teal : Color.teal.opacity(0.45))
+                        .foregroundStyle(p.form >= 0 ? Color.indigo : Color.indigo.opacity(0.45))
                 }
                 .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
                 .chartXAxis(.hidden)

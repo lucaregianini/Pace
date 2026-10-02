@@ -55,6 +55,8 @@ final class AppModel {
     private var detailCache: [UUID: ActivityDetail] = [:]
     private var detailOrder: [UUID] = []
     private var analysisTask: Task<Void, Never>?
+    private var analysisRunning = false
+    private var needsAnotherPass = false
     private var lastRefresh: Date?
     @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
     @ObservationIgnored private var heatmapCache: [String: [[CLLocationCoordinate2DWrapper]]] = [:]
@@ -110,6 +112,9 @@ final class AppModel {
     func switchSource(demo: Bool) {
         guard demo != user.useDemoData || activities.isEmpty else { return }
         analysisTask?.cancel()
+        analysisTask = nil
+        analysisRunning = false
+        analysisProgress = nil
         user.useDemoData = demo
         source = demo ? DemoSource() : HealthKitSource()
         detailCache = [:]
@@ -141,9 +146,35 @@ final class AppModel {
         startAnalysis()
     }
 
-    func startAnalysis() {
-        analysisTask?.cancel()
-        analysisTask = Task { await runAnalysis() }
+    /// Starts analyzing pending workouts. Never interrupts a pass that's already running:
+    /// new work is picked up by another pass when the current one finishes.
+    func startAnalysis(restart: Bool = false) {
+        if restart {
+            analysisTask?.cancel()
+            analysisTask = nil
+            analysisRunning = false
+        }
+        if analysisRunning {
+            needsAnotherPass = true
+            return
+        }
+        analysisRunning = true
+        analysisTask = Task {
+            repeat {
+                needsAnotherPass = false
+                await runAnalysis()
+            } while needsAnotherPass && !Task.isCancelled
+            analysisRunning = false
+            analysisProgress = nil
+        }
+    }
+
+    /// Waits (bounded) for the current analysis pass to finish.
+    func waitForAnalysis(timeout: TimeInterval) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while analysisRunning, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
     }
 
     func reanalyzeAll() {
@@ -152,7 +183,7 @@ final class AppModel {
         heatmapCache = [:]
         Persistence.remove("analyses-\(suffix).json")
         refreshInsights()
-        startAnalysis()
+        startAnalysis(restart: true)
     }
 
     private func runAnalysis() async {
@@ -168,29 +199,45 @@ final class AppModel {
         var queue = pending.makeIterator()
         var done = 0
         // Several workouts in parallel: Health queries and math overlap, ~3–4× faster than one at a time.
-        await withTaskGroup(of: ActivityAnalysis.self) { group in
-            for _ in 0..<4 {
-                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, parts: partsMap[s.id], source: source) } }
+        await withTaskGroup(of: (UUID, ActivityAnalysis?).self) { group in
+            for _ in 0..<3 {
+                if let s = queue.next() { group.addTask { (s.id, await Self.analyzeWithTimeout(s, parts: partsMap[s.id], source: source)) } }
             }
-            for await result in group {
-                if Task.isCancelled { group.cancelAll(); return }
-                analyses[result.id] = result
+            for await (id, result) in group {
+                if Task.isCancelled { break }
+                // A timed-out workout is skipped for now and retried on a later pass.
+                if let result { analyses[id] = result }
                 done += 1
                 analysisRemaining = pending.count - done
                 analysisProgress = Double(done) / Double(pending.count)
-                if done % 40 == 0 {
+                if done % 10 == 0 {
                     saveAnalyses()
                     refreshInsights()
                 }
-                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, parts: partsMap[s.id], source: source) } }
+                if let s = queue.next() { group.addTask { (s.id, await Self.analyzeWithTimeout(s, parts: partsMap[s.id], source: source)) } }
             }
         }
         if Task.isCancelled { return }
-        analysisProgress = nil
         saveAnalyses()
         segmentCache = [:]
         heatmapCache = [:]
         refreshInsights()
+    }
+
+    /// Runs one analysis but gives up after `seconds` so a stuck Health query can't block the queue.
+    nonisolated private static func analyzeWithTimeout(_ s: ActivitySummary, parts: [ActivitySummary]?,
+                                                       source: any ActivityDataSource, seconds: Double = 90) async -> ActivityAnalysis? {
+        await withCheckedContinuation { (cont: CheckedContinuation<ActivityAnalysis?, Never>) in
+            let once = ResumeOnce()
+            Task.detached(priority: .utility) {
+                let r = await analyzeOne(s, parts: parts, source: source)
+                if once.claim() { cont.resume(returning: r) }
+            }
+            Task.detached {
+                try? await Task.sleep(for: .seconds(seconds))
+                if once.claim() { cont.resume(returning: nil) }
+            }
+        }
     }
 
     nonisolated private static func analyzeOne(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource) async -> ActivityAnalysis {
@@ -259,7 +306,8 @@ final class AppModel {
         guard user.hasOnboarded, !user.useDemoData else { return }
         let known = Set(activities.map(\.id))
         await refresh(force: true)
-        await analysisTask?.value
+        // Background time is limited: wait briefly for new workouts (analyzed first), never indefinitely.
+        await waitForAnalysis(timeout: 20)
         guard !known.isEmpty, user.notifyNewActivities else { return }
         let fresh = activities.filter { !known.contains($0.id) && $0.end > Date().addingTimeInterval(-36 * 3600) }
         for a in fresh.prefix(3) { await Notifier.announce(a, model: self) }
@@ -393,4 +441,16 @@ final class AppModel {
 struct CLLocationCoordinate2DWrapper: Hashable {
     let lat: Double
     let lon: Double
+}
+
+/// Thread-safe one-shot flag for racing a result against a timeout.
+final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
 }

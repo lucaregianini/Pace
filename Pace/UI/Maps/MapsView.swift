@@ -16,7 +16,7 @@ struct MapsView: View {
     var body: some View {
         let lines = model.heatmapLines(sport: sport, year: year)
         let coordLines = lines.map { $0.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } }
-        let color = sport?.color ?? Color(red: 1, green: 0.42, blue: 0.1)
+        let color = sport?.color ?? Color(red: 0.25, green: 0.95, blue: 0.82)
 
         NavigationStack {
             Map(position: $position) {
@@ -209,7 +209,7 @@ struct SegmentDetailView: View {
                                     Text("\(i + 1)")
                                         .font(.subheadline.weight(.bold).monospacedDigit())
                                         .frame(width: 28, alignment: .leading)
-                                        .foregroundStyle(i == 0 ? .orange : .primary)
+                                        .foregroundStyle(i == 0 ? Color.brand : .primary)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(e.date.formatted(date: .abbreviated, time: .omitted)).font(.subheadline)
                                         Text(fmt.paceOrSpeed(segment.distance / e.elapsed, sport: segment.sport).0 + fmt.paceOrSpeed(segment.distance / e.elapsed, sport: segment.sport).1)

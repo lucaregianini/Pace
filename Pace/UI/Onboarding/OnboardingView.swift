@@ -19,8 +19,7 @@ struct OnboardingView: View {
                         .foregroundStyle(.white)
                         .frame(width: 96, height: 96)
                         .background(
-                            LinearGradient(colors: [Color(red: 1, green: 0.5, blue: 0.1), Color.brand, Color(red: 0.85, green: 0.15, blue: 0.1)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            Color.brandGradient,
                             in: RoundedRectangle(cornerRadius: 26, style: .continuous)
                         )
                         .shadow(color: Color.brand.opacity(0.35), radius: 20, y: 10)

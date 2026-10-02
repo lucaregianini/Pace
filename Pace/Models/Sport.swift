@@ -55,12 +55,12 @@ enum Sport: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
 
     var color: Color {
         switch self {
-        case .run: Color(red: 1.0, green: 0.34, blue: 0.0)
+        case .run: .brand
         case .walk: .green
         case .hike: .brown
         case .ride: .blue
         case .swim: .cyan
-        case .row: .teal
+        case .row: .indigo
         case .elliptical: .mint
         case .strength: .purple
         case .hiit: .pink

@@ -140,12 +140,12 @@ struct EffortListCard: View {
     @Environment(\.fmt) private var fmt
 
     var body: some View {
-        let defs = Efforts.definitions(for: sport).filter { !(model.insights.bestEfforts[$0.id] ?? []).isEmpty }
-        if !defs.isEmpty {
+        // Capture each record up front so a re-analysis emptying the list can't crash mid-render.
+        let rows = Efforts.definitions(for: sport).compactMap { d in model.insights.bestEfforts[d.id]?.first.map { (d, $0) } }
+        if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 CardHeader(title, subtitle: "Fastest times found anywhere in your activities")
-                ForEach(defs) { def in
-                    let best = model.insights.bestEfforts[def.id]![0]
+                ForEach(rows, id: \.0.id) { def, best in
                     NavigationLink { BestEffortHistoryView(effort: def, sport: sport) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -163,7 +163,7 @@ struct EffortListCard: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
-                    if def != defs.last { Divider() }
+                    if def.id != rows.last?.0.id { Divider() }
                 }
             }
             .card()
