@@ -50,6 +50,10 @@ struct ActivityDetailView: View {
                         RunAnalysisLinkCard(activity: a, detail: detail)
                     }
                     ActivityInsightsCard(activity: a, detail: detail)
+                    if a.sport == .ride {
+                        RidePowerCard(activity: a, detail: detail)
+                        RideClimbsCard(activity: a, detail: detail)
+                    }
                     if let zones = model.zoneSeconds(for: a.id), zones.reduce(0, +) > 60 {
                         EffortZonesCard(activity: a, zoneSeconds: zones)
                     }

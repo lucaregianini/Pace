@@ -84,20 +84,9 @@ struct MainTabView: View {
             Tab("Records", systemImage: "trophy", value: 3) { RecordsView() }
             Tab("You", systemImage: "person.crop.circle", value: 4) { YouView() }
         }
-        .minimizingTabBar()
         .onChange(of: model.pendingTab, initial: true) { _, t in
             if let t { tab = t; model.pendingTab = nil }
         }
     }
 }
 
-extension View {
-    /// iOS 26: the floating tab bar shrinks while scrolling long content.
-    @ViewBuilder func minimizingTabBar() -> some View {
-        if #available(iOS 26, *) {
-            tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            self
-        }
-    }
-}

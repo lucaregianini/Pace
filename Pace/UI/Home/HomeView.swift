@@ -21,6 +21,7 @@ struct HomeView: View {
                 LazyVStack(spacing: 16) {
                     AnalysisStatusView()
                     WeekSnapshotCard()
+                    TodayRunCard()
                     if model.availableSports.count > 1 {
                         SportFilterBar(selection: $filter, sports: model.availableSports)
                     }

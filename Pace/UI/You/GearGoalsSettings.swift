@@ -313,6 +313,21 @@ struct SettingsView: View {
                 Text("Auto max HR uses the highest heart rates in your workouts from the past year. Resting HR comes from Apple Health. These drive zones, Relative Effort and Fitness.")
             }
 
+            Section {
+                Toggle("Custom FTP", isOn: Binding(
+                    get: { model.user.ftp != nil },
+                    set: { model.user.ftp = $0 ? (model.ftp ?? 200) : nil }))
+                if let f = model.user.ftp {
+                    Stepper("FTP: \(Int(f)) W", value: Binding(get: { f }, set: { model.user.ftp = $0 }), in: 80...500, step: 5)
+                } else {
+                    LabeledContent("FTP (auto)", value: model.ftp.map { "\(Int($0)) W" } ?? "Needs a ride with power")
+                }
+            } header: {
+                Text("Cycling")
+            } footer: {
+                Text("Auto FTP is 95% of your best 20-minute power from the last 90 days. Used for ride intensity, TSS and power zones.")
+            }
+
             Section("Your Zones") {
                 ForEach(0..<5, id: \.self) { z in
                     let r = zones.range(of: z)

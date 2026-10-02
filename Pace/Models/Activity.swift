@@ -112,6 +112,15 @@ struct ActivityDetail: Codable, Sendable {
 struct ActivityAnalysis: Codable, Sendable {
     static let currentVersion = 3
 
+    /// Oldest analysis version still valid for an activity. Bump only for the kinds of activity a change affects,
+    /// so app updates never force a re-scan of the whole history.
+    static func requiredVersion(for a: ActivitySummary) -> Int {
+        if a.sport.usesPace && a.isIndoor { return 3 } // v3: treadmill distance reconstruction
+        return 2
+    }
+
+    func isCurrent(for a: ActivitySummary) -> Bool { version >= Self.requiredVersion(for: a) }
+
     var version: Int = currentVersion
     var id: UUID
     /// bpm → seconds spent at that heart rate.

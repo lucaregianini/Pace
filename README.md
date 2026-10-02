@@ -68,6 +68,20 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 - All-time bests: longest run and ride, biggest climb, highest effort…
 - **Health trends**: Cardio Fitness (VO₂max), resting HR, HRV and weight
 
+**Coach: Today's Run and Training Plans**
+- **Today's Run** on the Activities tab. The coach reads your data (days since your last run, recent volume, fatigue/form, last hard session and last long run, VDOT) and picks a workout with distance, pace targets, HR zones and step-by-step structure, plus "Why this workout". Shorter, longer and "choose a different workout" options are available.
+- **Training Plans** for 5K, 10K, Half and Marathon (Training tab):
+  - Assesses your current fitness: weekly average, longest run, last run, prediction, PR, and readiness status (fresh, fatigued, returning…).
+  - Recommends a plan length. You choose the weeks, runs per week (3–6), long-run day and start date.
+  - Goals: Just Finish, Race My Fitness, Beat My PR, or a Custom Time, with a feasibility check (Realistic / Challenging / Ambitious).
+  - Periodized base → build → peak → taper → race week, with recovery weeks, progressive volume and paces that improve toward your goal VDOT.
+  - Tracks your runs against the plan automatically: done/missed, weekly volume and adherence. Today's Run follows the plan and suggests swapping for an easy run when you're fatigued.
+
+**Cycling**
+- Ride power analysis: normalized power, intensity factor, TSS, variability index, work (kJ), W/kg, and time in Coggan power zones
+- Ride climbs with gain, grade, VAM and power (W/kg)
+- FTP: automatic (95% of best 20-minute power) or custom, in Settings
+
 **Widgets, Siri and notifications**
 - Home screen widgets: **This Week** (distance, time, daily bars, goal), **Last Workout** (route, pace, effort) and **Training Status** (fitness, fatigue, form)
 - Lock screen widgets: weekly goal gauge, a weekly summary line, last workout and training status

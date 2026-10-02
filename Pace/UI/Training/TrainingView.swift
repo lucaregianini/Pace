@@ -9,6 +9,7 @@ struct TrainingView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
+                    PlanSummaryCard()
                     TrainingStatusCard()
                     WeeklyEffortCard()
                     FitnessCard()

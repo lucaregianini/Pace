@@ -153,35 +153,43 @@ final class AppModel {
 
     private func runAnalysis() async {
         // Newest first so recent activities light up quickly.
-        let pending = activities.filter { analyses[$0.id]?.version != ActivityAnalysis.currentVersion }
+        // Only workouts that are new or whose cached analysis is outdated for their kind.
+        let pending = activities.filter { a in analyses[a.id].map { !$0.isCurrent(for: a) } ?? true }
         guard !pending.isEmpty else { analysisProgress = nil; return }
         analysisRemaining = pending.count
         analysisProgress = 0
         let source = self.source
-        for (i, s) in pending.enumerated() {
-            if Task.isCancelled { return }
-            let result: ActivityAnalysis
-            if let detail = try? await source.loadDetail(for: s, full: false) {
-                result = await Task.detached(priority: .utility) {
-                    Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
-                }.value
-            } else {
-                result = ActivityAnalysis(id: s.id)
+        var queue = pending.makeIterator()
+        var done = 0
+        // Several workouts in parallel: Health queries and math overlap, ~3–4× faster than one at a time.
+        await withTaskGroup(of: ActivityAnalysis.self) { group in
+            for _ in 0..<4 {
+                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, source: source) } }
             }
-            if Task.isCancelled { return }
-            analyses[s.id] = result
-            analysisRemaining = pending.count - i - 1
-            analysisProgress = Double(i + 1) / Double(pending.count)
-            if (i + 1) % 30 == 0 {
-                saveAnalyses()
-                refreshInsights()
+            for await result in group {
+                if Task.isCancelled { group.cancelAll(); return }
+                analyses[result.id] = result
+                done += 1
+                analysisRemaining = pending.count - done
+                analysisProgress = Double(done) / Double(pending.count)
+                if done % 40 == 0 {
+                    saveAnalyses()
+                    refreshInsights()
+                }
+                if let s = queue.next() { group.addTask { await Self.analyzeOne(s, source: source) } }
             }
         }
+        if Task.isCancelled { return }
         analysisProgress = nil
         saveAnalyses()
         segmentCache = [:]
         heatmapCache = [:]
         refreshInsights()
+    }
+
+    nonisolated private static func analyzeOne(_ s: ActivitySummary, source: any ActivityDataSource) async -> ActivityAnalysis {
+        guard let detail = try? await source.loadDetail(for: s, full: false) else { return ActivityAnalysis(id: s.id) }
+        return Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
     }
 
     func detail(for s: ActivitySummary) async -> ActivityDetail? {
