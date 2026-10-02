@@ -75,7 +75,11 @@ actor HealthKitSource: ActivityDataSource {
         let indoor = (meta[HKMetadataKeyIndoorWorkout] as? NSNumber)?.boolValue ?? false
         let elevation = (meta[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
         let temp = (meta[HKMetadataKeyWeatherTemperature] as? HKQuantity)?.doubleValue(for: .degreeCelsius())
-        let humidity = (meta[HKMetadataKeyWeatherHumidity] as? HKQuantity).map { $0.doubleValue(for: .percent()) * 100 }
+        // Watch stores humidity in "percent" units already (e.g. 63), but tolerate 0–1 fractions too.
+        let humidity = (meta[HKMetadataKeyWeatherHumidity] as? HKQuantity).map { q -> Double in
+            let v = q.doubleValue(for: .percent())
+            return v <= 1 ? v * 100 : v
+        }
 
         return ActivitySummary(
             id: w.uuid, sport: sport, isIndoor: indoor,

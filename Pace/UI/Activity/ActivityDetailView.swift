@@ -187,7 +187,8 @@ struct ActivityStatsGrid: View {
         if let p = a.avgPower, p > 0 { out.append(("Avg Power", "\(Int(p.rounded()))", "W")) }
         if let e = model.insights.effort[a.id] { out.append(("Rel. Effort", "\(Int(e.rounded()))", nil)) }
         if let kcal = a.energy { out.append(("Calories", "\(Int(kcal.rounded()))", "kcal")) }
-        if let t = a.temperature { out.append(("Weather", fmt.temperature(t), a.humidity.map { "\(Int($0))%" })) }
-        return out
+        // Keep full rows of three; the lowest-priority stats are last and get trimmed first.
+        let full = max(3, out.count - out.count % 3)
+        return Array(out.prefix(full))
     }
 }
