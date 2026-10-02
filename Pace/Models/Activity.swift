@@ -119,7 +119,12 @@ struct ActivityAnalysis: Codable, Sendable {
         return 2
     }
 
-    func isCurrent(for a: ActivitySummary) -> Bool { version >= Self.requiredVersion(for: a) }
+    func isCurrent(for a: ActivitySummary) -> Bool {
+        guard version >= Self.requiredVersion(for: a) else { return false }
+        // Saved by older builds while Health was locked: nothing was read (no heart rate, no route). Read it again.
+        if a.avgHR != nil, hrHistogram.isEmpty, track.isEmpty { return false }
+        return true
+    }
 
     var version: Int = currentVersion
     var id: UUID

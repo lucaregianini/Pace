@@ -70,6 +70,9 @@ final class AppModel {
     private var needsAnotherPass = false
     private var lastRefresh: Date?
     private var requestedAuthThisLaunch = false
+    @ObservationIgnored private var analysisGeneration = 0
+    /// Workouts a "Re-analyze" asked for; their old results stay visible until the new ones replace them.
+    @ObservationIgnored private var reanalyzeIDs: Set<UUID> = []
     @ObservationIgnored private var applyingCloud = false
     @ObservationIgnored private var stampingModified = false
     @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
@@ -191,11 +194,15 @@ final class AppModel {
             return
         }
         analysisRunning = true
+        analysisGeneration += 1
+        let generation = analysisGeneration
         analysisTask = Task {
             repeat {
                 needsAnotherPass = false
                 await runAnalysis()
             } while needsAnotherPass && !Task.isCancelled
+            // A pass cancelled by a restart must not clear the state of the pass that replaced it.
+            guard generation == analysisGeneration else { return }
             analysisRunning = false
             analysisProgress = nil
             adaptPlan()
@@ -211,18 +218,16 @@ final class AppModel {
     }
 
     func reanalyzeAll() {
-        analyses = [:]
+        reanalyzeIDs = Set(activities.map(\.id))
         segmentCache = [:]
         heatmapCache = [:]
-        Persistence.remove("analyses-\(suffix).json")
-        refreshInsights()
         startAnalysis(restart: true)
     }
 
     private func runAnalysis() async {
         // Newest first so recent activities light up quickly.
         // Only workouts that are new or whose cached analysis is outdated for their kind.
-        let pending = activities.filter { a in analyses[a.id].map { !$0.isCurrent(for: a) } ?? true }
+        let pending = activities.filter { a in reanalyzeIDs.contains(a.id) || (analyses[a.id].map { !$0.isCurrent(for: a) } ?? true) }
         guard !pending.isEmpty else { analysisProgress = nil; return }
         analysisRemaining = pending.count
         analysisProgress = 0
@@ -239,7 +244,8 @@ final class AppModel {
             for await (id, result) in group {
                 if Task.isCancelled { break }
                 // A timed-out workout is skipped for now and retried on a later pass.
-                if let result { analyses[id] = result }
+                // nil means it couldn't be read (iPhone locked, or too slow): keep the old result, retry next pass.
+                if let result { analyses[id] = result; reanalyzeIDs.remove(id) }
                 done += 1
                 analysisRemaining = pending.count - done
                 analysisProgress = Double(done) / Double(pending.count)
@@ -258,34 +264,52 @@ final class AppModel {
     }
 
     /// Runs one analysis but gives up after `seconds` so a stuck Health query can't block the queue.
+    /// Returns nil when the workout couldn't be read, so it's retried instead of saved without data.
     nonisolated private static func analyzeWithTimeout(_ s: ActivitySummary, parts: [ActivitySummary]?,
                                                        source: any ActivityDataSource, seconds: Double = 90) async -> ActivityAnalysis? {
-        await withCheckedContinuation { (cont: CheckedContinuation<ActivityAnalysis?, Never>) in
-            let once = ResumeOnce()
-            Task.detached(priority: .utility) {
-                let r = await analyzeOne(s, parts: parts, source: source)
-                if once.claim() { cont.resume(returning: r) }
+        let once = ResumeOnce()
+        let box = ContinuationBox<ActivityAnalysis?>()
+        let work = Task.detached(priority: .utility) { await analyzeOne(s, parts: parts, source: source) }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<ActivityAnalysis?, Never>) in
+                box.set(cont)
+                Task.detached {
+                    let r = await work.value
+                    if once.claim() { box.resume(r) }
+                }
+                Task.detached {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    if once.claim() { work.cancel(); box.resume(nil) }
+                }
             }
-            Task.detached {
-                try? await Task.sleep(for: .seconds(seconds))
-                if once.claim() { cont.resume(returning: nil) }
-            }
+        } onCancel: {
+            work.cancel()
+            if once.claim() { box.resume(nil) }
         }
     }
 
-    nonisolated private static func analyzeOne(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource) async -> ActivityAnalysis {
-        guard let detail = await loadDetail(s, parts: parts, source: source, full: false) else { return ActivityAnalysis(id: s.id) }
-        return Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
+    nonisolated private static func analyzeOne(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource) async -> ActivityAnalysis? {
+        do {
+            let detail = try await loadDetail(s, parts: parts, source: source, full: false)
+            if Task.isCancelled { return nil }
+            return Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
+        } catch SourceError.notFound {
+            return ActivityAnalysis(id: s.id) // deleted from Health: nothing to analyze
+        } catch {
+            return nil
+        }
     }
 
     /// Loads a workout's samples; merged activities are stitched together from their parts.
-    nonisolated private static func loadDetail(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource, full: Bool) async -> ActivityDetail? {
-        guard let parts, parts.count > 1 else { return try? await source.loadDetail(for: s, full: full) }
+    nonisolated private static func loadDetail(_ s: ActivitySummary, parts: [ActivitySummary]?, source: any ActivityDataSource, full: Bool) async throws -> ActivityDetail {
+        guard let parts, parts.count > 1 else { return try await source.loadDetail(for: s, full: full) }
         var loaded: [(ActivitySummary, ActivityDetail)] = []
         for p in parts {
-            if let d = try? await source.loadDetail(for: p, full: full) { loaded.append((p, d)) }
+            do { loaded.append((p, try await source.loadDetail(for: p, full: full))) }
+            catch SourceError.notFound { continue }
         }
-        return loaded.isEmpty ? nil : MergeEngine.combine(loaded, start: s.start)
+        guard !loaded.isEmpty else { throw SourceError.notFound }
+        return MergeEngine.combine(loaded, start: s.start)
     }
 
     /// Re-applies merges after they change.
@@ -298,7 +322,7 @@ final class AppModel {
 
     func detail(for s: ActivitySummary) async -> ActivityDetail? {
         if let d = detailCache[s.id] { return d }
-        guard let d = await Self.loadDetail(s, parts: mergeParts(for: s.id), source: source, full: true) else { return nil }
+        guard let d = try? await Self.loadDetail(s, parts: mergeParts(for: s.id), source: source, full: true) else { return nil }
         detailCache[s.id] = d
         detailOrder.append(s.id)
         if detailOrder.count > 8 { detailCache[detailOrder.removeFirst()] = nil }
@@ -478,6 +502,21 @@ struct CLLocationCoordinate2DWrapper: Hashable {
 }
 
 /// Thread-safe one-shot flag for racing a result against a timeout.
+final class ContinuationBox<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cont: CheckedContinuation<T, Never>?
+    private var pending: T?
+    private var hasPending = false
+    func set(_ c: CheckedContinuation<T, Never>) {
+        lock.lock(); defer { lock.unlock() }
+        if hasPending { c.resume(returning: pending!) } else { cont = c }
+    }
+    func resume(_ value: T) {
+        lock.lock(); defer { lock.unlock() }
+        if let c = cont { cont = nil; c.resume(returning: value) } else { pending = value; hasPending = true }
+    }
+}
+
 final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false

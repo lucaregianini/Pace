@@ -11,11 +11,13 @@ protocol ActivityDataSource: Sendable {
 enum SourceError: LocalizedError {
     case unavailable
     case notFound
+    case locked
 
     var errorDescription: String? {
         switch self {
         case .unavailable: "Apple Health isn't available on this device."
         case .notFound: "This workout is no longer in Apple Health."
+        case .locked: "Apple Health can't be read while your iPhone is locked."
         }
     }
 }

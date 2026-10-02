@@ -124,29 +124,29 @@ actor HealthKitSource: ActivityDataSource {
 
         async let route = Self.route(for: w, store: store)
         async let hr = Self.series(.heartRate, unit: Self.bpm, cumulative: false, interval: 5, start: start, end: end, store: store)
-        async let dist: [TimedValue] = distID == nil ? [] :
+        async let dist: [TimedValue] = try distID == nil ? [] :
             Self.series(distID!, unit: .meter(), cumulative: true, interval: 3, start: start, end: end, store: store)
-        async let power: [TimedValue] = powerID == nil ? [] :
+        async let power: [TimedValue] = try powerID == nil ? [] :
             Self.series(powerID!, unit: .watt(), cumulative: false, interval: 5, start: start, end: end, store: store)
 
         var d = ActivityDetail()
-        d.route = await route
-        d.heartRate = await hr
-        d.distance = Self.cumulative(await dist)
-        d.power = await power
+        d.route = try await route
+        d.heartRate = try await hr
+        d.distance = Self.cumulative(try await dist)
+        d.power = try await power
 
         if full {
             if sport == .ride {
-                d.cadence = await Self.series(.cyclingCadence, unit: Self.bpm, cumulative: false, interval: 5, start: start, end: end, store: store)
+                d.cadence = try await Self.series(.cyclingCadence, unit: Self.bpm, cumulative: false, interval: 5, start: start, end: end, store: store)
             } else if sport.usesPace {
                 async let steps = Self.series(.stepCount, unit: .count(), cumulative: true, interval: 10, start: start, end: end, store: store)
                 async let stride = Self.series(.runningStrideLength, unit: .meter(), cumulative: false, interval: 10, start: start, end: end, store: store)
                 async let vo = Self.series(.runningVerticalOscillation, unit: .meterUnit(with: .centi), cumulative: false, interval: 10, start: start, end: end, store: store)
                 async let gct = Self.series(.runningGroundContactTime, unit: .secondUnit(with: .milli), cumulative: false, interval: 10, start: start, end: end, store: store)
-                d.cadence = await steps.map { TimedValue(t: $0.t, v: $0.v * 6) }.filter { $0.v > 40 }
-                d.strideLength = await stride
-                d.verticalOscillation = await vo
-                d.groundContactTime = await gct
+                d.cadence = try await steps.map { TimedValue(t: $0.t, v: $0.v * 6) }.filter { $0.v > 40 }
+                d.strideLength = try await stride
+                d.verticalOscillation = try await vo
+                d.groundContactTime = try await gct
             }
         }
 
@@ -154,7 +154,7 @@ actor HealthKitSource: ActivityDataSource {
 
         // Treadmill / indoor runs often lack GPS and sometimes distance samples: rebuild a distance timeline.
         if d.distance.count < 3, d.route.count < 2, sport.usesPace {
-            let speed = await Self.series(.runningSpeed, unit: HKUnit.meter().unitDivided(by: .second()),
+            let speed = try await Self.series(.runningSpeed, unit: HKUnit.meter().unitDivided(by: .second()),
                                           cumulative: false, interval: 5, start: start, end: end, store: store)
             if speed.count > 3 {
                 var cum = 0.0
@@ -218,12 +218,19 @@ actor HealthKitSource: ActivityDataSource {
         return out
     }
 
-    private static func route(for w: HKWorkout, store: HKHealthStore) async -> [RoutePoint] {
+    /// Health data is encrypted while the iPhone is locked: reads fail rather than return nothing, and a workout
+    /// read then must be retried later, not saved as having no route or heart rate.
+    static func rethrowIfLocked(_ error: Error) throws {
+        if (error as? HKError)?.code == .errorDatabaseInaccessible { throw SourceError.locked }
+    }
+
+    private static func route(for w: HKWorkout, store: HKHealthStore) async throws -> [RoutePoint] {
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.workoutRoute(HKQuery.predicateForObjects(from: w))],
             sortDescriptors: [SortDescriptor(\.startDate)]
         )
-        guard let routes = try? await descriptor.result(for: store) else { return [] }
+        let routes: [HKWorkoutRoute]
+        do { routes = try await descriptor.result(for: store) } catch { try rethrowIfLocked(error); return [] }
         var points: [RoutePoint] = []
         for r in routes {
             let query = HKWorkoutRouteQueryDescriptor(r)
@@ -236,6 +243,7 @@ actor HealthKitSource: ActivityDataSource {
                     ))
                 }
             } catch {
+                try rethrowIfLocked(error)
                 continue
             }
         }
@@ -244,7 +252,7 @@ actor HealthKitSource: ActivityDataSource {
 
     /// Bucketed statistics; Health de-duplicates overlapping sources (e.g. Watch + iPhone) for us.
     private static func series(_ id: HKQuantityTypeIdentifier, unit: HKUnit, cumulative: Bool, interval: Int,
-                               start: Date, end: Date, store: HKHealthStore) async -> [TimedValue] {
+                               start: Date, end: Date, store: HKHealthStore) async throws -> [TimedValue] {
         let type = HKQuantityType(id)
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         let descriptor = HKStatisticsCollectionQueryDescriptor(
@@ -253,7 +261,8 @@ actor HealthKitSource: ActivityDataSource {
             anchorDate: start,
             intervalComponents: DateComponents(second: interval)
         )
-        guard let collection = try? await descriptor.result(for: store) else { return [] }
+        let collection: HKStatisticsCollection
+        do { collection = try await descriptor.result(for: store) } catch { try rethrowIfLocked(error); return [] }
         var out: [TimedValue] = []
         for s in collection.statistics() {
             let q = cumulative ? s.sumQuantity() : s.averageQuantity()

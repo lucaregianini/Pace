@@ -61,7 +61,8 @@ struct RootView: View {
             // Picks up new workouts every time the app comes to the foreground.
             if phase == .active, model.user.hasOnboarded {
                 BackgroundSync.start(model: model)
-                Task { await model.refresh() }
+                // Also resumes analysis that stopped while the app was in the background or the phone was locked.
+                Task { await model.refresh(); model.startAnalysis() }
             }
         }
         .onOpenURL { model.handle(url: $0) }
