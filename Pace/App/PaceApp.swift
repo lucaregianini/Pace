@@ -62,7 +62,7 @@ struct RootView: View {
             if phase == .active, model.user.hasOnboarded {
                 BackgroundSync.start(model: model)
                 // Also resumes analysis that stopped while the app was in the background or the phone was locked.
-                Task { await model.refresh(); model.startAnalysis() }
+                Task { await model.refresh() }
             }
         }
         .onOpenURL { model.handle(url: $0) }

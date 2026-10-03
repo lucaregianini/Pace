@@ -100,18 +100,24 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     var onOpen: (@MainActor (UUID) -> Void)?
     var onRoute: (@MainActor (String) -> Void)?
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+    // Completion-handler versions, finished on the main thread: with the async versions iOS completed the tap
+    // on a background thread and UIKit aborted the app (crash when opening a workout from a notification).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { completionHandler([.banner, .sound]) }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        if let route = info["route"] as? String {
-            await MainActor.run { onRoute?(route) }
-            return
+        let route = info["route"] as? String
+        let id = (info["activityID"] as? String).flatMap(UUID.init(uuidString:))
+        DispatchQueue.main.async { [self] in
+            MainActor.assumeIsolated {
+                if let route { onRoute?(route) } else if let id { onOpen?(id) }
+            }
+            completionHandler()
         }
-        guard let s = info["activityID"] as? String, let id = UUID(uuidString: s) else { return }
-        await MainActor.run { onOpen?(id) }
     }
 }
 

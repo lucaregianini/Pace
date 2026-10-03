@@ -110,7 +110,7 @@ struct ActivityDetail: Codable, Sendable {
 
 /// Results computed once per activity and cached on disk.
 struct ActivityAnalysis: Codable, Sendable {
-    static let currentVersion = 3
+    static let currentVersion = 4
 
     /// Oldest analysis version still valid for an activity. Bump only for the kinds of activity a change affects,
     /// so app updates never force a re-scan of the whole history.
@@ -121,8 +121,11 @@ struct ActivityAnalysis: Codable, Sendable {
 
     func isCurrent(for a: ActivitySummary) -> Bool {
         guard version >= Self.requiredVersion(for: a) else { return false }
-        // Saved by older builds while Health was locked: nothing was read (no heart rate, no route). Read it again.
-        if a.avgHR != nil, hrHistogram.isEmpty, track.isEmpty { return false }
+        // Builds before v4 could save a workout while Health was locked, with nothing read: re-read those once.
+        // (Checked once only: some workouts, e.g. summaries synced from other apps, genuinely have no samples.)
+        if version < 4, a.avgHR != nil, hrHistogram.isEmpty, track.isEmpty { return false }
+        // They could also analyze a just-finished outdoor workout before the Watch had synced its GPS route.
+        if version < 4, track.isEmpty, a.sport.tracksDistance, !a.isIndoor, a.distance > 300 { return false }
         return true
     }
 

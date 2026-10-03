@@ -73,6 +73,8 @@ final class AppModel {
     @ObservationIgnored private var analysisGeneration = 0
     /// Workouts a "Re-analyze" asked for; their old results stay visible until the new ones replace them.
     @ObservationIgnored private var reanalyzeIDs: Set<UUID> = []
+    /// Workouts that couldn't be read recently (locked, route not synced yet, timed out): not retried for a while.
+    @ObservationIgnored private var retryAfter: [UUID: Date] = [:]
     @ObservationIgnored private var applyingCloud = false
     @ObservationIgnored private var stampingModified = false
     @ObservationIgnored private var segmentCache: [UUID: [SegmentEffort]] = [:]
@@ -160,7 +162,7 @@ final class AppModel {
             requestedAuthThisLaunch = true
             try? await source.requestAuthorization()
         }
-        if !force, let last = lastRefresh, Date().timeIntervalSince(last) < 120 { return }
+        if !force, let last = lastRefresh, Date().timeIntervalSince(last) < 120 { startAnalysis(); return }
         phase = .loading
         do {
             let list = try await source.loadSummaries()
@@ -227,7 +229,11 @@ final class AppModel {
     private func runAnalysis() async {
         // Newest first so recent activities light up quickly.
         // Only workouts that are new or whose cached analysis is outdated for their kind.
-        let pending = activities.filter { a in reanalyzeIDs.contains(a.id) || (analyses[a.id].map { !$0.isCurrent(for: a) } ?? true) }
+        let now = Date()
+        let pending = activities.filter { a in
+            if let t = retryAfter[a.id], t > now { return false }
+            return reanalyzeIDs.contains(a.id) || (analyses[a.id].map { !$0.isCurrent(for: a) } ?? true)
+        }
         guard !pending.isEmpty else { analysisProgress = nil; return }
         analysisRemaining = pending.count
         analysisProgress = 0
@@ -245,7 +251,8 @@ final class AppModel {
                 if Task.isCancelled { break }
                 // A timed-out workout is skipped for now and retried on a later pass.
                 // nil means it couldn't be read (iPhone locked, or too slow): keep the old result, retry next pass.
-                if let result { analyses[id] = result; reanalyzeIDs.remove(id) }
+                if let result { analyses[id] = result; reanalyzeIDs.remove(id); retryAfter[id] = nil }
+                else { retryAfter[id] = Date().addingTimeInterval(10 * 60) }
                 done += 1
                 analysisRemaining = pending.count - done
                 analysisProgress = Double(done) / Double(pending.count)
@@ -292,6 +299,10 @@ final class AppModel {
         do {
             let detail = try await loadDetail(s, parts: parts, source: source, full: false)
             if Task.isCancelled { return nil }
+            // The Watch saves a workout first and its GPS route a little later. Analyzing a just-finished outdoor
+            // workout before the route arrives would save it without a map, so wait for it (up to 6 hours).
+            let gpsExpected = s.sport.tracksDistance && !s.isIndoor && s.distance > 300
+            if gpsExpected, detail.route.count < 2, s.end > Date().addingTimeInterval(-6 * 3600) { return nil }
             return Analyzer.analyze(id: s.id, sport: s.sport, summaryElevation: s.elevationGain, detail: detail)
         } catch SourceError.notFound {
             return ActivityAnalysis(id: s.id) // deleted from Health: nothing to analyze
