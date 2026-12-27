@@ -8,8 +8,10 @@ enum SnapshotRenderer {
     private static var directory: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         // Versioned so a palette change re-renders routes; the old folder is removed.
-        try? FileManager.default.removeItem(at: base.appendingPathComponent("snapshots", isDirectory: true))
-        let url = base.appendingPathComponent("snapshots-v2", isDirectory: true)
+        for old in ["snapshots", "snapshots-v2"] {
+            try? FileManager.default.removeItem(at: base.appendingPathComponent(old, isDirectory: true))
+        }
+        let url = base.appendingPathComponent("snapshots-v3", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -33,7 +35,10 @@ enum SnapshotRenderer {
         options.region = Geo.region(for: coords, padding: 1.35, aspect: size.width / size.height)
         options.size = size
         options.traitCollection = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
-        options.pointOfInterestFilter = .excludingAll
+        // Muted in dark mode, like the live maps: calmer behind the route and the glass on top.
+        let style = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: dark ? .muted : .default)
+        style.pointOfInterestFilter = .excludingAll
+        options.preferredConfiguration = style
         let snapshotter = MKMapSnapshotter(options: options)
         guard let snap = try? await snapshotter.start() else { return nil }
 

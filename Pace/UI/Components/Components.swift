@@ -139,9 +139,52 @@ extension View {
     @ViewBuilder
     func floatingControlBackground() -> some View {
         if #available(iOS 26.0, *) {
-            glassEffect(.regular.interactive(), in: .circle)
+            glassEffect(.clear.interactive(), in: .circle)
         } else {
             background(.regularMaterial, in: Circle())
+        }
+    }
+
+    /// Liquid Glass buttons, with the closest system style on earlier versions.
+    @ViewBuilder
+    func glassButton(prominent: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        }
+    }
+
+    /// A selectable glass chip; the selected one takes the brand tint.
+    @ViewBuilder
+    func glassChip(selected: Bool, cornerRadius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(iOS 26.0, *) {
+            glassEffect(selected ? .regular.tint(.brand).interactive() : .clear.interactive(), in: shape)
+        } else {
+            background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.cardBackground), in: shape)
+        }
+    }
+
+    /// A small glass label floating over a map.
+    @ViewBuilder
+    func glassLabel() -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.clear.tint(.glassVeil), in: .capsule)
+        } else {
+            background(.regularMaterial, in: Capsule())
+        }
+    }
+
+    /// Floating panels over a map.
+    @ViewBuilder
+    func floatingPanelBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            // Clear glass shows more behind it, so secondary text gets a stronger tone.
+            foregroundStyle(.primary, Color.primary.opacity(0.8))
+                .glassEffect(.clear.tint(.glassVeil), in: .rect(cornerRadius: 32))
+        } else {
+            background(.regularMaterial, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         }
     }
 
@@ -168,7 +211,7 @@ struct StatTile: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
                     .font(large ? .title2.weight(.semibold) : .title3.weight(.semibold))
                     .fontDesign(.rounded)
@@ -201,15 +244,32 @@ struct SportBadge: View {
 
 struct EffortPill: View {
     let effort: Double
+    /// Glass when it floats over a map, tinted fill on a plain card.
+    var floating = false
+
     var body: some View {
-        HStack(spacing: 4) {
+        let label = HStack(spacing: 4) {
             Image(systemName: "flame.fill").font(.caption2)
             Text("\(Int(effort.rounded()))").font(.caption.weight(.bold)).monospacedDigit()
         }
-        .foregroundStyle(EffortLevel.color(effort))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(EffortLevel.color(effort).opacity(0.15), in: Capsule())
+        Group {
+            if floating {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill").font(.caption2).foregroundStyle(EffortLevel.color(effort))
+                    Text("\(Int(effort.rounded()))").font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.primary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .glassLabel()
+            } else {
+                label
+                    .foregroundStyle(EffortLevel.color(effort))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(EffortLevel.color(effort).opacity(0.15), in: Capsule())
+            }
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Relative effort \(Int(effort))")
     }
 }
@@ -218,7 +278,7 @@ struct RankBadge: View {
     let rank: Int
     var body: some View {
         let color: Color = rank == 1 ? .yellow : rank == 2 ? Color(white: 0.7) : .brown
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             Image(systemName: "trophy.fill")
             Text(rank == 1 ? "PR" : rank == 2 ? "2nd" : "3rd")
         }
@@ -237,7 +297,7 @@ struct EmptyStateView: View {
     let title: String
     let message: String
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: symbol)
                 .scaledFont(48, weight: .regular, design: .default)
                 .foregroundStyle(.tertiary)
@@ -253,46 +313,11 @@ struct EmptyStateView: View {
     }
 }
 
-struct SportFilterBar: View {
-    @Binding var selection: Sport?
-    let sports: [Sport]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(nil, label: "All", symbol: "square.grid.2x2.fill")
-                ForEach(sports) { s in chip(s, label: s.plural, symbol: s.symbol) }
-            }
-        }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .scrollClipDisabled()
-        .padding(.horizontal, -16)
-    }
-
-    private func chip(_ s: Sport?, label: String, symbol: String) -> some View {
-        let selected = selection == s
-        return Button {
-            withAnimation(.snappy) { selection = s }
-        } label: {
-            Label(label, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .foregroundStyle(selected ? Color.onBrand : Color.primary)
-                .background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.cardBackground), in: Capsule())
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 struct AnalysisStatusView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let p = model.analysisProgress {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 ProgressView(value: p).progressViewStyle(.circular).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Analyzing your history").font(.subheadline.weight(.semibold))
@@ -369,4 +394,12 @@ struct ActivityDestinations: ViewModifier {
 
 extension View {
     func activityDestinations(zoom: Namespace.ID? = nil) -> some View { modifier(ActivityDestinations(zoom: zoom)) }
+}
+
+private extension Color {
+    /// A light veil in clear glass: keeps text readable over a map without frosting it.
+    /// Clear glass already brightens light maps, so light mode needs almost none.
+    static let glassVeil = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.4) : UIColor(white: 1, alpha: 0.06)
+    })
 }

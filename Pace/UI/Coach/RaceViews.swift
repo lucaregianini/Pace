@@ -137,7 +137,7 @@ struct RaceReportCard: View {
 
     var body: some View {
         if let r = Coach.raceReport(activity, detail: detail, model: model, units: fmt.isMetric ? 1000 : 1609.344) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     Image(systemName: r.isPR ? "trophy.fill" : "flag.checkered")
                         .font(.title2).foregroundStyle(.white)
@@ -164,7 +164,7 @@ struct RaceReportCard: View {
                     Text("Fastest \(fmt.distLabel) \(fast.0): \(Coach.clock(fast.1)) · slowest \(fmt.distLabel) \(slow.0): \(Coach.clock(slow.1))")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Equivalent Performances").font(.subheadline.weight(.semibold))
                     ForEach(r.equivalents, id: \.0) { name, t in
                         LabeledContent(name, value: Coach.clock(t)).font(.subheadline)
@@ -189,14 +189,14 @@ struct WeekInReviewCard: View {
         let date = showLast ? cal.date(byAdding: .weekOfYear, value: -1, to: Date())! : Date()
         if let r = Coach.weekReview(model, containing: date) {
             NavigationLink(value: Route.weeklyReview(date)) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Label(showLast ? "Last Week in Review" : "This Week So Far", systemImage: "calendar.badge.checkmark")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
-                    Text(r.headline).font(.headline).multilineTextAlignment(.leading)
+                    Text(r.headline).font(.title3.weight(.semibold)).multilineTextAlignment(.leading)
                     StatRow {
                         StatTile(label: "Distance", value: fmt.distance(r.runDistance + r.rideDistance, decimals: 1), unit: fmt.distLabel)
                         StatTile(label: "Time", value: fmt.durationShort(r.time))
@@ -253,10 +253,10 @@ struct WeeklyReviewView: View {
     }
 
     private func weekHeader(_ r: WeekReview) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("\(r.start.formatted(.dateTime.month().day())) – \(r.end.addingTimeInterval(-1).formatted(.dateTime.month().day()))")
                 .font(.footnote).foregroundStyle(.secondary)
-            Text(r.headline).font(.title3.weight(.bold))
+            Text(r.headline).scaledFont(28)
             if let f = r.formChange {
                 Text("Form \(Coach.signed(f.0)) → \(Coach.signed(f.1))").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -290,7 +290,7 @@ struct WeeklyReviewView: View {
     }
 
     private func highlights(_ r: WeekReview) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             CardHeader("Highlights")
             ForEach(r.prs, id: \.0.id) { d, e in
                 Label("New \(d.name) PR: \(fmt.duration(e.value))", systemImage: "trophy.fill").font(.subheadline)
@@ -402,7 +402,7 @@ struct ShoeRotationSection: View {
         if stats.contains(where: { $0.runs > 0 }) {
             Section {
                 ForEach(stats.filter { $0.runs > 0 }) { s in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(s.gear.name).font(.subheadline.weight(.semibold))
                             Spacer()
@@ -412,7 +412,7 @@ struct ShoeRotationSection: View {
                             Capsule().fill(Color.brand.gradient).frame(width: max(4, g.size.width * s.share))
                         }
                         .frame(height: 6)
-                        HStack(spacing: 14) {
+                        HStack(spacing: 16) {
                             Text("\(s.runs) runs")
                             if let v = s.avgSpeed { Text("\(fmt.pace(v)) /\(fmt.distLabel)") }
                             if let hr = s.avgHR { Text("\(Int(hr)) bpm") }

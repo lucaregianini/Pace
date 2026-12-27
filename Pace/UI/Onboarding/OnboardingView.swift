@@ -31,14 +31,14 @@ struct OnboardingView: View {
                 }
                 .padding(.top, 48)
 
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 24) {
                     ForEach(features, id: \.1) { f in
                         HStack(alignment: .top, spacing: 16) {
                             Image(systemName: f.0)
                                 .font(.title2)
                                 .foregroundStyle(Color.brand)
                                 .frame(width: 36)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(f.1).font(.headline)
                                 Text(f.2).font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -70,8 +70,8 @@ struct OnboardingView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 14))
+                .glassButton(prominent: true)
+                .buttonBorderShape(.capsule)
                 .disabled(connecting)
 
                 Button("Explore with Sample Data") {
@@ -87,7 +87,6 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
-            .background(.bar)
         }
     }
 }

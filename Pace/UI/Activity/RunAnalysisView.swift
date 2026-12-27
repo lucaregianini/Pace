@@ -115,9 +115,9 @@ struct RunAnalysisView: View {
                 default: scroll { RunEfficiencySection(activity: activity, detail: detail, data: data) }
                 }
             } else {
-                Spacer()
-                ProgressView("Analyzing run…")
-                Spacer()
+                scroll { SkeletonCard(height: 190); SkeletonCard(height: 110); SkeletonCard(height: 110) }
+                    .accessibilityElement()
+                    .accessibilityLabel("Analyzing run")
             }
         }
         .background(Color.pageBackground)
@@ -223,7 +223,7 @@ struct ScrubReadout: View {
         Group {
             if let s = sample {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 18) {
+                    HStack(spacing: 16) {
                         item("Distance", fmt.distance(s.x), fmt.distLabel)
                         item("Time", fmt.duration(s.t), nil)
                         if let v = s.speed { item("Pace", fmt.pace(v), "/\(fmt.distLabel)") }
@@ -271,7 +271,7 @@ struct SyncedMetricChart: View {
         let avg = ys.reduce(0, +) / Double(max(1, ys.count))
         let selected = selection.flatMap { s in points.min { abs($0.x - s) < abs($1.x - s) } }
 
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Circle().fill(metric.color).frame(width: 8, height: 8)
                 Text(metric.name).font(.subheadline.weight(.semibold))
@@ -370,7 +370,7 @@ struct RunSplitsSection: View {
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Detailed Splits", subtitle: "Scroll sideways for every metric")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 10) {
+                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 12) {
                         GridRow {
                             Text(fmt.distLabel.uppercased()).gridColumnAlignment(.leading)
                             Text("Time"); Text("Pace"); Text("GAP"); Text("Avg HR"); Text("Max HR")
@@ -411,7 +411,7 @@ struct RunSplitsSection: View {
                        ? "No significant climbs detected"
                        : "\(data.climbs.count) climbs · total \(fmt.elevationWithUnit(data.climbs.reduce(0) { $0 + $1.gain })) gained, \(fmt.elevationWithUnit(data.totalDescent)) descended")
             ForEach(data.climbs) { c in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Image(systemName: "mountain.2.fill").foregroundStyle(c.grade > 0.06 ? .red : .orange)
                         Text("Climb \(c.id + 1)").font(.subheadline.weight(.semibold))
@@ -505,7 +505,7 @@ struct RunFormSection: View {
             let weight = model.trends.weight.last?.value ?? 70
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Stride & Power")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
                     if let s = data.avgStride {
                         StatTile(label: "Avg Stride", value: String(format: "%.2f", fmt.isMetric ? s : s * 3.28084), unit: fmt.isMetric ? "m" : "ft")
                     }
@@ -542,7 +542,7 @@ struct FormGaugeCard: View {
         let f = max(0, min(1, (metric.value - lo) / (hi - lo)))
         let ordered = metric.higherIsBetter ? colors : colors.reversed()
         let level = metric.level
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(metric.name).font(.headline)
                 Spacer()
@@ -606,7 +606,7 @@ struct FormFatigueCard: View {
             if computed.count > 1 {
                 VStack(alignment: .leading, spacing: 12) {
                     CardHeader("Form Through the Run", subtitle: "First third vs. last third")
-                    Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 8) {
+                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 8) {
                         GridRow {
                             Text("").gridColumnAlignment(.leading)
                             Text("Start"); Text("Finish"); Text("Change")
@@ -757,7 +757,7 @@ struct RunEfficiencySection: View {
                 }
                 .chartXAxisLabel("Pace (faster →)")
                 .frame(height: 190)
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text("Early")
                     LinearGradient(colors: [Color(hue: 0.6, saturation: 0.8, brightness: 0.9), Color(hue: 0.3, saturation: 0.8, brightness: 0.9), Color(hue: 0, saturation: 0.8, brightness: 0.9)],
                                    startPoint: .leading, endPoint: .trailing)
@@ -871,7 +871,7 @@ struct RunEfficiencySection: View {
                         }
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Effort intensity").font(.subheadline)
                             Spacer()
@@ -969,7 +969,7 @@ struct RunAnalysisLinkCard: View {
         NavigationLink {
             RunAnalysisView(activity: activity, detail: detail)
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Image(systemName: "waveform.path.ecg.rectangle.fill")
                     .font(.title2)
                     .foregroundStyle(.white)

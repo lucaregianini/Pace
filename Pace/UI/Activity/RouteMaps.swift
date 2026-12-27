@@ -75,6 +75,7 @@ struct RoutePreviewMap: View {
     let route: [RoutePoint]
     /// Space covered by bars or text, so the route stays centered in the visible part.
     var insets = EdgeInsets()
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let coords = Geo.simplify(route, epsilon: 2, lat: \.lat, lon: \.lon).map(\.coordinate)
@@ -92,7 +93,7 @@ struct RoutePreviewMap: View {
                     .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: .realistic, emphasis: scheme == .dark ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .safeAreaPadding(insets)
     }
 }
@@ -112,6 +113,7 @@ struct FullRouteMapView: View {
     let activity: ActivitySummary
     let detail: ActivityDetail
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.fmt) private var fmt
     @State private var mode: RouteColoring = .pace
     @State private var position: MapCameraPosition = .automatic
@@ -141,7 +143,7 @@ struct FullRouteMapView: View {
                 Annotation("Finish", coordinate: e.coordinate, anchor: .center) { MapDot(color: .red) }
             }
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: .realistic, emphasis: scheme == .dark ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .mapControls {
             MapCompass()
             MapScaleView()
@@ -158,14 +160,14 @@ struct FullRouteMapView: View {
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.pressable)
-                .background(.regularMaterial, in: Circle())
+                .floatingControlBackground()
                 .accessibilityLabel("Close")
                 Spacer()
             }
             .padding(.horizontal, 16)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 Picker("Color by", selection: $mode) {
                     ForEach(RouteColoring.allCases) { Text($0.name).tag($0) }
                 }
@@ -184,8 +186,8 @@ struct FullRouteMapView: View {
                     .foregroundStyle(.secondary)
                 }
             }
-            .padding(14)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(16)
+            .floatingPanelBackground()
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }

@@ -34,7 +34,7 @@ struct GearListView: View {
                 } description: {
                     Text("Add shoes or bikes to see how many \(fmt.isMetric ? "kilometers" : "miles") they've covered and when to replace them.")
                 } actions: {
-                    Button("Add Gear") { adding = true }.buttonStyle(.borderedProminent)
+                    Button("Add Gear") { adding = true }.glassButton(prominent: true)
                 }
             }
         }
@@ -184,7 +184,7 @@ struct GoalsView: View {
                 } description: {
                     Text("Goals keep you consistent. Try a weekly distance or a yearly total.")
                 } actions: {
-                    Button("Add Goal") { adding = true }.buttonStyle(.borderedProminent)
+                    Button("Add Goal") { adding = true }.glassButton(prominent: true)
                 }
             }
         }

@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var filter: Sport?
     @State private var search = ""
+    /// False while a workout or another page is open on this tab.
+    @Binding var isAtRoot: Bool
     @State private var path = NavigationPath()
     @Namespace private var zoom
 
@@ -22,10 +24,7 @@ struct HomeView: View {
                 LazyVStack(spacing: 16) {
                     AnalysisStatusView()
                     WeekSnapshotCard()
-                    TodayRunCard()
-                    if model.availableSports.count > 1 {
-                        SportFilterBar(selection: $filter, sports: model.availableSports)
-                    }
+                    if !TodayPlacement.usesAccessory { TodayRunButton() }
                     if filtered.isEmpty {
                         if model.phase == .loading {
                             ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
@@ -56,9 +55,26 @@ struct HomeView: View {
             .background(Color.pageBackground)
             .navigationTitle("Activities")
             .searchable(text: $search, prompt: "Search titles and notes")
+            .toolbar {
+                if model.availableSports.count > 1 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Picker("Sport", selection: $filter.animation(.snappy)) {
+                                Label("All Sports", systemImage: "square.grid.2x2").tag(Sport?.none)
+                                ForEach(model.availableSports) { s in
+                                    Label(s.plural, systemImage: s.symbol).tag(Optional(s))
+                                }
+                            }
+                        } label: {
+                            Label(filter.map { "Showing \($0.plural)" } ?? "Filter by Sport", systemImage: filter?.symbol ?? "line.3.horizontal.decrease")
+                        }
+                    }
+                }
+            }
             .refreshable { await model.refresh(force: true) }
             .activityDestinations(zoom: zoom)
             .sensoryFeedback(.selection, trigger: filter)
+            .onChange(of: path.isEmpty, initial: true) { _, empty in isAtRoot = empty }
             .onChange(of: model.pendingActivityID, initial: true) { _, id in
                 guard let id, let a = model.activity(id) else { return }
                 path = NavigationPath()
@@ -78,6 +94,7 @@ struct HomeView: View {
 
 struct WeekSnapshotCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dts
     @Environment(\.fmt) private var fmt
 
     var body: some View {
@@ -94,24 +111,21 @@ struct WeekSnapshotCard: View {
         }
         let goal = model.user.goals.first { $0.period == .week }
 
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("This Week").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    HeroNumber(value: fmt.distance(now.distance, decimals: 1), unit: fmt.distLabel, size: 56)
-                    Text("\(fmt.durationShort(now.time)) · \(now.count) workout\(now.count == 1 ? "" : "s") · \(fmt.elevationWithUnit(now.elevation)) climbed")
-                        .font(.subheadline).monospacedDigit()
-                    Text(deltaText(now: now.time, last: last.time))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                if let goal {
-                    GoalRing(progress: model.progress(for: goal) / max(goal.target, 1), size: 56, lineWidth: 6)
-                }
+        let layout = dts.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
+        layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("This Week").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                HeroNumber(value: fmt.distance(now.distance, decimals: 1), unit: fmt.distLabel)
+                Text(summary(now, last: last.time, goal: goal))
+                    .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             Chart(days, id: \.0) { day in
-                BarMark(x: .value("Day", day.0, unit: .day), y: .value("Minutes", day.1), width: .ratio(0.45))
-                    .foregroundStyle(cal.isDateInToday(day.0) ? Color.brand : Color.brand.opacity(0.45))
+                BarMark(x: .value("Day", day.0, unit: .day), y: .value("Minutes", max(day.1, 1.5)), width: .ratio(0.55))
+                    .foregroundStyle(day.1 == 0 ? Color(.tertiarySystemFill) : cal.isDateInToday(day.0) ? Color.brand : Color.brand.opacity(0.45))
                     .cornerRadius(4)
             }
             .chartXAxis {
@@ -120,7 +134,9 @@ struct WeekSnapshotCard: View {
                 }
             }
             .chartYAxis(.hidden)
-            .frame(height: 72)
+            .chartYScale(domain: 0...max(30, days.map(\.1).max() ?? 30))
+            .frame(maxWidth: dts.isAccessibilitySize ? .infinity : 152)
+            .frame(height: 80)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Minutes of training per day this week")
             .accessibilityValue(days.map { "\($0.0.formatted(.dateTime.weekday(.wide))) \(Int($0.1)) minutes" }.joined(separator: ", "))
@@ -130,10 +146,16 @@ struct WeekSnapshotCard: View {
         .id(sport)
     }
 
-    private func deltaText(now: Double, last: Double) -> String {
-        guard last > 0 else { return now > 0 ? "Off to a strong start" : "No workouts yet this week" }
-        let pct = Int(((now - last) / last * 100).rounded())
-        return pct >= 0 ? "\(pct)% more time than last week" : "\(-pct)% less time than last week"
+    private func summary(_ now: Totals, last: Double, goal: Goal?) -> String {
+        guard now.count > 0 else { return "No workouts yet this week" }
+        var parts = ["\(fmt.durationShort(now.time)) · \(now.count) workout\(now.count == 1 ? "" : "s")"]
+        if let goal {
+            parts.append("\(Int((model.progress(for: goal) / max(goal.target, 1) * 100).rounded()))% of goal")
+        } else if last > 0 {
+            let pct = Int(((now.time - last) / last * 100).rounded())
+            parts.append("\(abs(pct))% \(pct >= 0 ? "more" : "less") than last week")
+        }
+        return parts.joined(separator: "\n")
     }
 }
 

@@ -74,7 +74,7 @@ struct HealthTrendsCard: View {
         let kinds = TrendKind.allCases.filter { !$0.values(model.trends).isEmpty }
         if !kinds.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                CardHeader("Health Trends", subtitle: "From Apple Health")
+                Text("Health Trends").font(.title3.weight(.semibold)).padding(.horizontal, 4).padding(.top, 8)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                     ForEach(kinds) { k in
                         NavigationLink(value: Route.healthTrend(k)) { TrendTile(kind: k, values: k.values(model.trends)) }
@@ -82,7 +82,6 @@ struct HealthTrendsCard: View {
                     }
                 }
             }
-            .card()
         }
     }
 }
@@ -94,13 +93,13 @@ struct TrendTile: View {
     var body: some View {
         let recent = values.suffix(90)
         let latest = values.last?.value ?? 0
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Label(kind.title, systemImage: kind.symbol)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(kind.color)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(kind.format(latest)).font(.title3.weight(.bold)).fontDesign(.rounded)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(kind.format(latest)).font(.title2.weight(.bold)).fontDesign(.rounded)
                 Text(kind.unit).font(.caption2).foregroundStyle(.secondary)
             }
             Chart(Array(recent)) { v in
@@ -113,9 +112,7 @@ struct TrendTile: View {
             .chartYScale(domain: .automatic(includesZero: false))
             .frame(height: 36)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemFill).opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .card()
     }
 }
 
@@ -141,11 +138,15 @@ struct HealthTrendDetailView: View {
                         if let sel {
                             StatTile(label: sel.date.formatted(date: .abbreviated, time: .omitted), value: kind.format(sel.value), unit: kind.unit, large: true)
                         } else {
-                            StatTile(label: "Latest", value: kind.format(values.last?.value ?? 0), unit: kind.unit, large: true)
-                            StatTile(label: "Average", value: kind.format(values.map(\.value).reduce(0, +) / Double(max(1, values.count))), unit: kind.unit, large: true)
+                            HeroNumber(value: kind.format(values.last?.value ?? 0), unit: kind.unit)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel("Latest \(kind.format(values.last?.value ?? 0)) \(kind.unit)")
+                            StatTile(label: "Average", value: kind.format(values.map(\.value).reduce(0, +) / Double(max(1, values.count))))
+                                .fixedSize()
                             if let first = weekly.first, let last = weekly.last {
                                 let d = last.value - first.value
-                                StatTile(label: "Change", value: (d >= 0 ? "+" : "") + kind.format(d), unit: kind.unit, large: true)
+                                StatTile(label: "Change", value: (d >= 0 ? "+" : "") + kind.format(d))
+                                    .fixedSize()
                             }
                         }
                     }

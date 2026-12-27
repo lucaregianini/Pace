@@ -69,9 +69,27 @@ struct RootView: View {
     }
 }
 
+/// Shrinks the tab bar while scrolling and floats today's run above it on the Activities tab.
+private struct GlassTabBar: ViewModifier {
+    let showsToday: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content
+                .tabBarMinimizeBehavior(.onScrollDown)
+                .tabViewBottomAccessory(isEnabled: showsToday) { TodayRunButton(inAccessory: true) }
+        } else if #available(iOS 26.0, *) {
+            content.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
+    }
+}
+
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @State private var tab = MainTabView.initialTab
+    @State private var homeAtRoot = true
 
     static var initialTab: Int {
         let args = ProcessInfo.processInfo.arguments
@@ -81,12 +99,13 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Activities", systemImage: "house", value: 0) { HomeView() }
+            Tab("Activities", systemImage: "house", value: 0) { HomeView(isAtRoot: $homeAtRoot) }
             Tab("Training", systemImage: "chart.line.uptrend.xyaxis", value: 1) { TrainingView() }
             Tab("Maps", systemImage: "map", value: 2) { MapsView() }
             Tab("Records", systemImage: "trophy", value: 3) { RecordsView() }
             Tab("You", systemImage: "person.crop.circle", value: 4) { YouView() }
         }
+        .modifier(GlassTabBar(showsToday: tab == 0 && homeAtRoot))
         .onChange(of: model.pendingTab, initial: true) { _, t in
             if let t { tab = t; model.pendingTab = nil }
         }

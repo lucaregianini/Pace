@@ -39,48 +39,51 @@ extension AppModel {
     }
 }
 
-struct TodayRunCard: View {
+/// Where today's recommendation lives: a glass bar above the tab bar (iOS 26.1+), or a row in the feed.
+enum TodayPlacement {
+    static var usesAccessory: Bool {
+        if #available(iOS 26.1, *) { return true }
+        return false
+    }
+}
+
+/// One-line entry to today's recommendation; the sheet holds the details.
+struct TodayRunButton: View {
+    var inAccessory = false
     @Environment(AppModel.self) private var model
     @Environment(\.fmt) private var fmt
+    @Environment(\.dynamicTypeSize) private var dts
     @State private var showSheet = false
 
     var body: some View {
-        let pick = model.todayPick()
-        let w = pick.workout
-        let done = Coach.completedRun(for: w, model: model)
+        let w = model.todayPick().workout
+        let done = Coach.completedRun(for: w, model: model) != nil
         Button { showSheet = true } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label(pick.planContext ?? "Today's Run", systemImage: pick.planContext == nil ? "sparkles" : "calendar")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if done != nil {
-                        Label("Done", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-                    }
+            HStack(spacing: 8) {
+                Image(systemName: done ? "checkmark.circle.fill" : w.kind.symbol)
+                    .foregroundStyle(done ? Color.green : w.kind.color)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                Text(w.title).fontWeight(.semibold).layoutPriority(1)
+                if w.kind != .rest, !dts.isAccessibilitySize {
+                    Text(fmt.workoutSummary(w, targets: false)).foregroundStyle(.secondary).monospacedDigit()
                 }
-                HStack(spacing: 12) {
-                    WorkoutKindBadge(kind: w.kind, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(w.title).font(.title3.weight(.semibold))
-                        if w.kind == .rest {
-                            Text("Take it easy today").font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            Text(fmt.workoutSummary(w))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+                Spacer(minLength: 8)
+                if !dts.isAccessibilitySize {
+                    Text(done ? "Done" : "Today").foregroundStyle(.secondary)
                 }
-                if let reason = pick.reasons.first {
-                    Text(reason).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                }
+                Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
             }
-            .card()
-            .contentShape(Rectangle())
+            .font(.subheadline)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(maxHeight: inAccessory ? .infinity : nil)
+            .frame(minHeight: inAccessory ? 0 : 48)
+            .background(inAccessory ? Color.clear : Color.cardBackground, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.pressable)
+        .accessibilityLabel("\(done ? "Done today" : "Today"): \(w.title)")
         .accessibilityHint("Shows today's recommended workout")
         .sheet(isPresented: $showSheet) { TodayRunSheet() }
     }
@@ -96,13 +99,49 @@ struct TodayRunSheet: View {
     var body: some View {
         let pick = model.todayPick(forcing: forcing, scale: scale, ignorePlan: ignorePlan)
         let assessment = Coach.assess(model)
+        let completed = Coach.completedRun(for: pick.workout, model: model)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    ReadinessCard(assessment: assessment)
-                    WorkoutDetailContent(workout: pick.workout, completed: Coach.completedRun(for: pick.workout, model: model))
+                    WorkoutDetailContent(workout: pick.workout, completed: completed)
 
-                    VStack(alignment: .leading, spacing: 10) {
+                    if completed == nil {
+                        VStack(alignment: .leading, spacing: 12) {
+                            CardHeader("Adjust")
+                            if pick.planContext != nil {
+                                Button { ignorePlan = true; forcing = .easy } label: {
+                                    Label("Swap for an Easy Run", systemImage: "arrow.triangle.2.circlepath")
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .glassButton()
+                            }
+                            if pick.planContext == nil {
+                                HStack(spacing: 12) {
+                                    Button { scale = max(0.6, scale - 0.2) } label: {
+                                        Label("Shorter", systemImage: "minus").frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    Button { scale = min(1.6, scale + 0.2) } label: {
+                                        Label("Longer", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                }
+                                .glassButton()
+                                Menu {
+                                    Button("Coach's Pick", systemImage: "sparkles") { forcing = nil; scale = 1 }
+                                    Divider()
+                                    ForEach(WorkoutKind.selectable) { k in
+                                        Button(k.name, systemImage: k.symbol) { forcing = k }
+                                    }
+                                } label: {
+                                    Label("Choose a Different Workout", systemImage: "list.bullet")
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .glassButton()
+                            }
+                        }
+                        .card()
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
                         CardHeader("Why This Workout")
                         ForEach(pick.reasons, id: \.self) { r in
                             Label(r, systemImage: r.hasPrefix("⚠︎") ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
@@ -113,39 +152,7 @@ struct TodayRunSheet: View {
                     }
                     .card()
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        CardHeader("Adjust")
-                        if pick.planContext != nil {
-                            Button { ignorePlan = true; forcing = .easy } label: {
-                                Label("Swap for an Easy Run", systemImage: "arrow.triangle.2.circlepath")
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                        if pick.planContext == nil {
-                            HStack(spacing: 10) {
-                                Button { scale = max(0.6, scale - 0.2) } label: {
-                                    Label("Shorter", systemImage: "minus").frame(maxWidth: .infinity, minHeight: 44)
-                                }
-                                Button { scale = min(1.6, scale + 0.2) } label: {
-                                    Label("Longer", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            Menu {
-                                Button("Coach's Pick", systemImage: "sparkles") { forcing = nil; scale = 1 }
-                                Divider()
-                                ForEach(WorkoutKind.selectable) { k in
-                                    Button(k.name, systemImage: k.symbol) { forcing = k }
-                                }
-                            } label: {
-                                Label("Choose a Different Workout", systemImage: "list.bullet")
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    .card()
+                    ReadinessCard(assessment: assessment)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)

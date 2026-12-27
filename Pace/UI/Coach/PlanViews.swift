@@ -29,16 +29,16 @@ struct PlanSummaryCard: View {
                     Text("Race plans · PR attempts · Cycling").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Text("Built from your own data: fitness, recent volume, fatigue, sleep and HRV. Hard days move automatically when you're not recovered.")
+            Text("Built from your own data, and adjusts when you're not recovered.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Button { builderMode = .race; showBuilder = true } label: {
                 Label("Create a Plan", systemImage: "plus").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true)
             Button { builderMode = .attempt; showBuilder = true } label: {
-                Label("Go for a PR", systemImage: "trophy").frame(maxWidth: .infinity, minHeight: 44)
+                Text("Go for a PR").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderless)
         }
         .card()
     }
@@ -200,7 +200,7 @@ private struct CreateButton: View {
             Button(action: action) {
                 Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         }
@@ -230,7 +230,7 @@ private struct TimeWheels: View {
 private struct ReadinessSection: View {
     let a: RunnerAssessment
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: a.symbol).foregroundStyle(a.color)
             Text(a.title).font(.headline)
             Spacer()
@@ -590,19 +590,19 @@ struct PlanView: View {
     private func header(_ plan: TrainingPlan, current: Int) -> some View {
         let adherence = Coach.adherence(plan, model: model)
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: plan.raceDate).day ?? 0
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.raceDate.formatted(date: .complete, time: .omitted)).font(.footnote).foregroundStyle(.secondary)
                     switch plan.planKind {
                     case .cycling:
-                        Text(plan.targetFTP.map { "FTP to \(Int($0)) W" } ?? "Raise your FTP").font(.title2.weight(.bold))
-                        if let s = plan.startFTP { Text("From \(Int(s)) W").font(.subheadline).foregroundStyle(Color.brand) }
+                        Text(plan.targetFTP.map { "FTP to \(Int($0)) W" } ?? "Raise your FTP").scaledFont(34)
+                        if let s = plan.startFTP { Text("From \(Int(s)) W").font(.subheadline).foregroundStyle(.secondary) }
                     default:
                         Text(plan.goal.targetTime.map { "\(plan.goal.distanceName) in \(Coach.clock($0))" } ?? "Finish the \(plan.goal.distanceName)")
-                            .font(.title2.weight(.bold))
+                            .scaledFont(34)
                         if let t = plan.goal.targetTime {
-                            Text("Goal pace \(fmt.pace(plan.goal.distance / t)) /\(fmt.distLabel)").font(.subheadline).foregroundStyle(Color.brand)
+                            Text("Goal pace \(fmt.pace(plan.goal.distance / t)) /\(fmt.distLabel)").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -640,7 +640,7 @@ struct PlanView: View {
         if let race = RaceDistance.all.first(where: { abs($0.meters - plan.goal.distance) < 1 }), plan.raceDate >= Calendar.current.startOfDay(for: Date()) {
             let preview = Coach.planAttempt(race: race, goalKind: plan.goal.kind, custom: plan.goal.targetTime, on: plan.raceDate,
                                             autoTiming: plan.autoTiming ?? false, a: Coach.assess(model), model: model)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Projected Form", subtitle: "Fitness minus fatigue, day by day")
                 FormProjectionChart(points: preview.projected, target: preview.targetForm).frame(height: 140)
                 ForEach(preview.explanation, id: \.self) { line in
@@ -691,8 +691,7 @@ struct PlanView: View {
                             }
                             .frame(width: 52, height: 48)
                             .foregroundStyle(w.index == selected ? Color.onBrand : (w.index == current ? Color.brand : .primary))
-                            .background(w.index == selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.cardBackground),
-                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .glassChip(selected: w.index == selected, cornerRadius: 16)
                         }
                         .buttonStyle(.pressable)
                         .id(w.index)
@@ -716,7 +715,7 @@ struct PlanView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Text(plan.planKind == .attempt ? "Run-Up" : "Week \(w.index + 1)").font(.headline)
                         if plan.planKind != .attempt { Text(w.phase.name).font(.caption.weight(.bold)).foregroundStyle(w.phase.color) }
                         if w.isCutback { Text("Recovery Week").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
@@ -754,7 +753,7 @@ struct PlanView: View {
                 } label: {
                     Label("Send Next 7 Days to Apple Watch", systemImage: "applewatch").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .glassButton()
                 Toggle("Keep Apple Watch in sync", isOn: $model.user.watchAutoSync)
                     .font(.subheadline)
                 if let watchMessage { Text(watchMessage).font(.caption).foregroundStyle(.secondary) }
@@ -763,7 +762,7 @@ struct PlanView: View {
                 NavigationLink(value: Route.racePacing) {
                     Label("Race-Day Pacing Plan", systemImage: "flag.checkered").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .glassButton()
             }
         }
         .card()

@@ -94,7 +94,7 @@ struct FitnessCard: View {
         let sel = selected.flatMap { d in pts.min { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) } }
 
         VStack(alignment: .leading, spacing: 12) {
-            CardHeader("Fitness & Freshness", subtitle: "Long-term load vs. short-term fatigue")
+            CardHeader("Fitness & Freshness", subtitle: "42-day load vs. 7-day fatigue")
             Picker("Range", selection: $days) {
                 Text("1M").tag(30); Text("3M").tag(90); Text("6M").tag(180); Text("1Y").tag(365)
             }
@@ -143,7 +143,7 @@ struct FitnessCard: View {
                 .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
                 .chartXAxis(.hidden)
                 .frame(height: 60)
-                Text("Fitness is your 42-day training load; Fatigue is the last 7 days. Form = Fitness − Fatigue: negative means you're building, positive means you're fresh.")
+                Text("Form is fitness minus fatigue. Below zero you're building, above zero you're fresh.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -151,7 +151,7 @@ struct FitnessCard: View {
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(name).font(.caption).foregroundStyle(.secondary)
         }
@@ -361,7 +361,7 @@ struct GoalsSummaryCard: View {
     @Environment(\.fmt) private var fmt
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             CardHeader(title: "Goals") {
                 NavigationLink("Manage", value: Route.goals)
                     .font(.subheadline.weight(.semibold))
@@ -374,7 +374,7 @@ struct GoalsSummaryCard: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .glassButton()
             } else {
                 ForEach(model.user.goals) { g in GoalRow(goal: g) }
             }
@@ -391,7 +391,7 @@ struct GoalRow: View {
     var body: some View {
         let value = model.progress(for: goal)
         let p = value / max(goal.target, 1)
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             GoalRing(progress: p, size: 50, lineWidth: 6, color: goal.sport?.color ?? .brand)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(goal.period.name) \(goal.sport?.name ?? "All Sports") \(goal.metric.name)")

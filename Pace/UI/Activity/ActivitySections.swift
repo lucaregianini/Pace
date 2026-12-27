@@ -11,7 +11,7 @@ struct EffortZonesCard: View {
         let total = max(1, zoneSeconds.reduce(0, +))
         let effort = model.insights.effort[activity.id] ?? 0
         let typical = typicalEffort
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             CardHeader("Relative Effort", subtitle: "Heart-rate based training load (TRIMP)")
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -35,11 +35,11 @@ struct EffortZonesCard: View {
             VStack(spacing: 8) {
                 ForEach((0..<5).reversed(), id: \.self) { z in
                     let r = model.zones.range(of: z)
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Text("Z\(z + 1)")
                             .font(.caption.weight(.bold))
                             .frame(width: 24, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(HRZones.names[z]).font(.caption)
                                 Text(r.1.map { "\(r.0)–\($0)" } ?? "\(r.0)+").font(.caption2).foregroundStyle(.secondary)
@@ -84,7 +84,7 @@ struct SplitsTable: View {
         let fastest = splits.filter { $0.distance > fmt.distUnit * 0.5 }.max { $0.speed < $1.speed }?.index
         let showHR = splits.contains { $0.avgHR != nil }
         let showElev = splits.contains { $0.elevationChange != nil }
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 9) {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
                 Text(label)
                 Text(fmt.paceOrSpeedLabel(sport))
@@ -131,7 +131,7 @@ struct SplitsCard: View {
     var body: some View {
         let splits = Analyzer.splits(detail, unit: fmt.distUnit)
         if splits.count > 1 {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 CardHeader(title: "Splits", subtitle: "Per \(fmt.isMetric ? "kilometer" : "mile")") {
                     if activity.sport == .run, splits.contains(where: { $0.gapSpeed != nil }) {
                         Toggle("GAP", isOn: $showGAP)
@@ -165,7 +165,7 @@ struct LapsCard: View {
 
     var body: some View {
         let laps = Analyzer.laps(detail)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             CardHeader("Laps", subtitle: "\(laps.count) laps recorded on your watch")
             LapsList(laps: laps, sport: activity.sport)
         }
@@ -269,7 +269,7 @@ struct PowerCurveCard: View {
                     }
                 }
                 .frame(height: 180)
-                StatRow(spacing: 6) {
+                StatRow(spacing: 8) {
                     ForEach([5, 60, 300, 1200], id: \.self) { d in
                         StatTile(label: Efforts.durationLabel(d), value: curve[d].map { "\(Int($0))" } ?? "–", unit: "W")
                     }
@@ -296,7 +296,7 @@ struct SegmentEffortsCard: View {
                     NavigationLink(value: seg) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
+                                HStack(spacing: 8) {
                                     Text(seg.name).font(.subheadline.weight(.semibold))
                                     if rank <= 3 { RankBadge(rank: rank) }
                                 }

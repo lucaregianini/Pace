@@ -18,7 +18,7 @@ struct TrainingLogPreview: View {
             CardHeader(title: "Training Log", subtitle: "Last 4 weeks") {
                 Image(systemName: "chevron.right").accessibilityHidden(true).foregroundStyle(.tertiary)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
                 ForEach(0..<28, id: \.self) { i in
                     let d = cal.date(byAdding: .day, value: i, to: start)!
                     let t = byDay[d] ?? 0
@@ -59,29 +59,32 @@ struct TrainingLogView: View {
 
         ScrollView {
             VStack(spacing: 16) {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     HStack {
-                        Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                        Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).floatingControlBackground() }
                             .accessibilityLabel("Previous month")
                         Spacer()
                         Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
                         Spacer()
-                        Button { shift(1) } label: { Image(systemName: "chevron.right").accessibilityHidden(true).frame(width: 44, height: 44) }
+                        Button { shift(1) } label: { Image(systemName: "chevron.right").accessibilityHidden(true).frame(width: 44, height: 44).floatingControlBackground() }
                             .disabled(monthEnd > Date())
                             .accessibilityLabel("Next month")
                     }
+                    HeroNumber(value: fmt.distance(totals.distance, decimals: 0), unit: fmt.distLabel)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     StatRow {
                         StatTile(label: "Activities", value: "\(totals.count)")
-                        StatTile(label: "Distance", value: fmt.distance(totals.distance, decimals: 0), unit: fmt.distLabel)
                         StatTile(label: "Time", value: fmt.hours(totals.time))
                         StatTile(label: "Elev", value: fmt.elevation(totals.elevation), unit: fmt.elevLabel)
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-                        ForEach(Array(orderedSymbols.enumerated()), id: \.offset) { _, s in
-                            Text(s).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        // Grid children need IDs that are unique across all three loops, or days go missing.
+                        ForEach(orderedSymbols.indices.map { (id: "weekday-\($0)", name: orderedSymbols[$0]) }, id: \.id) { item in
+                            Text(item.name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         }
-                        ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 44) }
-                        ForEach(1...dayCount, id: \.self) { n in
+                        ForEach((0..<offset).map { "blank-\($0)" }, id: \.self) { _ in Color.clear.frame(height: 44) }
+                        ForEach((1...dayCount).map { (id: "day-\($0)", n: $0) }, id: \.id) { item in
+                            let n = item.n
                             let d = cal.date(byAdding: .day, value: n - 1, to: month)!
                             let acts = byDay[d] ?? []
                             let t = acts.reduce(0) { $0 + $1.movingTime }
@@ -114,7 +117,7 @@ struct TrainingLogView: View {
                 .card()
 
                 let shown = selectedDay.flatMap { byDay[$0] } ?? inMonth
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text(selectedDay.map { $0.formatted(date: .complete, time: .omitted) } ?? "All activities this month")
                         .font(.headline)
                     if shown.isEmpty {

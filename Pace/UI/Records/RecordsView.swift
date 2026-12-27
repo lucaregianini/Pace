@@ -31,16 +31,16 @@ struct RecordsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
+                    EffortListCard(sport: .run, title: "Running Bests")
                     if let est = VDOTEstimate.current(model) {
                         NavigationLink(value: Route.racePredictor) { RacePredictorCard(estimate: est) }
                             .buttonStyle(.pressable)
                     }
-                    EffortListCard(sport: .run, title: "Running Best Efforts")
-                    RacesCard()
+                    EffortListCard(sport: .ride, title: "Cycling Bests")
                     PowerBestsCard()
-                    EffortListCard(sport: .ride, title: "Cycling Best Efforts")
                     AllTimeCard()
                     HealthTrendsCard()
+                    RacesCard()
                     if model.activities.isEmpty {
                         EmptyStateView(symbol: "trophy", title: "No Records Yet", message: "Your personal records appear here as soon as your workouts are analyzed.")
                     }
@@ -61,16 +61,11 @@ struct RacePredictorCard: View {
 
     var body: some View {
         let races: [(String, Double)] = [("5K", 5000), ("10K", 10000), ("Half", 21097.5), ("Marathon", 42195)]
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             CardHeader(title: "Race Predictor", subtitle: "Based on your \(estimate.effort.name) from \(estimate.entry.date.formatted(date: .abbreviated, time: .omitted))") {
                 Image(systemName: "chevron.right").accessibilityHidden(true).foregroundStyle(.tertiary)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(String(format: "%.1f", estimate.vdot))
-                    .scaledFont(40, weight: .bold, design: .rounded)
-                    .foregroundStyle(Color.brand)
-                Text("VDOT").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            }
+            HeroNumber(value: String(format: "%.1f", estimate.vdot), unit: "VDOT", size: 34)
             StatRow {
                 ForEach(races, id: \.0) { r in
                     StatTile(label: r.0, value: fmt.duration(RunningCalc.predictTime(distance: r.1, vdot: estimate.vdot)))
@@ -89,10 +84,9 @@ struct RacePredictorView: View {
         if let est = VDOTEstimate.current(model) {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(String(format: "%.1f", est.vdot))
-                            .scaledFont(52, weight: .bold, design: .rounded)
-                            .foregroundStyle(Color.brand)
+                            .scaledFont(56)
                         Text("Your VDOT is a running-specific fitness score from Jack Daniels' formula. It's derived from your fastest \(est.effort.name) (\(fmt.duration(est.entry.value))) \(est.recent ? "in the last 4 months" : "on record").")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -111,7 +105,7 @@ struct RacePredictorView: View {
                 }
                 Section {
                     ForEach(RunningCalc.trainingPaces(vdot: est.vdot)) { p in
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(p.name).font(.headline)
                                 Spacer()
@@ -145,26 +139,35 @@ struct EffortListCard: View {
     let title: String
     @Environment(AppModel.self) private var model
     @Environment(\.fmt) private var fmt
+    @State private var showAll = false
 
     var body: some View {
         // Capture each record up front so a re-analysis emptying the list can't crash mid-render.
-        let rows = Efforts.definitions(for: sport).compactMap { d in model.insights.bestEfforts[d.id]?.first.map { (d, $0) } }
+        let all = Efforts.definitions(for: sport).compactMap { d in model.insights.bestEfforts[d.id]?.first.map { (d, $0) } }
+        let rows = showAll ? all : featured(all)
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                CardHeader(title, subtitle: "Fastest times found anywhere in your activities")
+            VStack(alignment: .leading, spacing: 12) {
+                CardHeader(title: title) {
+                    if all.count > rows.count || showAll {
+                        Button(showAll ? "Show Less" : "Show All") { withAnimation(.snappy) { showAll.toggle() } }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                            .padding(.vertical, -12)
+                    }
+                }
                 ForEach(rows, id: \.0.id) { def, best in
                     NavigationLink(value: Route.bestEffort(def, sport)) {
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(def.name).font(.subheadline.weight(.semibold))
-                                Text(best.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                            let ps = fmt.paceOrSpeed(def.meters / best.value, sport: sport)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(def.name).font(.headline)
+                                Text("\(ps.0) \(ps.1) · \(best.date.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            let ps = fmt.paceOrSpeed(def.meters / best.value, sport: sport)
-                            Text(ps.0 + ps.1).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             Text(fmt.duration(best.value))
-                                .font(.subheadline.weight(.bold).monospacedDigit())
-                                .frame(minWidth: 70, alignment: .trailing)
+                                .font(.title2.weight(.bold)).fontDesign(.rounded).monospacedDigit()
                             Image(systemName: "chevron.right").accessibilityHidden(true).font(.caption).foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
@@ -175,6 +178,13 @@ struct EffortListCard: View {
             }
             .card()
         }
+    }
+
+    /// The distances people compare; the rest sit behind Show All.
+    private func featured(_ all: [(EffortDefinition, RecordEntry)]) -> [(EffortDefinition, RecordEntry)] {
+        let key: [Double] = sport == .run ? [1609.344, 5000, 10000, 21097.5, 42195] : [20000, 40000, 50000, 100_000]
+        let picked = all.filter { row in key.contains { abs($0 - row.0.meters) < 30 } }
+        return picked.count >= 3 ? picked : Array(all.prefix(4))
     }
 }
 
@@ -197,8 +207,9 @@ struct BestEffortHistoryView: View {
                     }
                     .pickerStyle(.segmented)
                     if let best = entries.first {
+                        HeroNumber(value: fmt.duration(best.value), size: 56)
+                            .accessibilityLabel("Best \(fmt.duration(best.value))")
                         StatRow {
-                            StatTile(label: "Best", value: fmt.duration(best.value), large: true)
                             StatTile(label: "Efforts", value: "\(entries.count)", large: true)
                             let median = entries[entries.count / 2]
                             StatTile(label: "Typical", value: fmt.duration(median.value), large: true)
@@ -207,7 +218,7 @@ struct BestEffortHistoryView: View {
                     }
                 }
                 .card()
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     CardHeader("Top Efforts")
                     ForEach(Array(entries.prefix(15).enumerated()), id: \.element.id) { i, e in
                         if let a = model.activity(e.activityID) {
@@ -258,7 +269,7 @@ struct PowerBestsCard: View {
                             .interpolationMethod(.monotone)
                         if let r = recent[d] {
                             LineMark(x: .value("Duration", Double(d)), y: .value("Watts", r.value), series: .value("Range", "90 days"))
-                                .foregroundStyle(Color.blue)
+                                .foregroundStyle(Color.secondary)
                                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
                                 .interpolationMethod(.monotone)
                         }
@@ -295,12 +306,12 @@ struct AllTimeCard: View {
     var body: some View {
         let rows = records
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 CardHeader("All-Time Bests")
                 ForEach(rows, id: \.0) { r in
                     NavigationLink(value: r.2) {
                         HStack(spacing: 12) {
-                            Image(systemName: r.3).foregroundStyle(Color.brand).frame(width: 26)
+                            Image(systemName: r.3).foregroundStyle(.secondary).frame(width: 26)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.0).font(.subheadline)
                                 Text(r.2.start.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
@@ -349,7 +360,7 @@ struct RacesCard: View {
 
     var body: some View {
         let races = model.activities.filter { model.annotation(for: $0.id).tag == .race }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             CardHeader("Races", subtitle: races.isEmpty ? "Tag an activity as a Race (Edit Activity) to build your race history." : "\(races.count) races")
             ForEach(races.prefix(10)) { a in
                 NavigationLink(value: a) { CompactActivityRow(activity: a) }

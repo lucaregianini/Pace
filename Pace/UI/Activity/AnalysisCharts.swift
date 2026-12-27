@@ -73,7 +73,7 @@ struct AnalysisChartsCard: View {
                     }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         ForEach(metrics) { m in
                             Button {
                                 withAnimation(.snappy) { metric = m; selectedX = nil }

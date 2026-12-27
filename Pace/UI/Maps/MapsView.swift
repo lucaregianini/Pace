@@ -32,8 +32,27 @@ struct MapsView: View {
                 MapScaleView()
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 12) {
-                    HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(lines.count)")
+                                .scaledFont(34).monospacedDigit().contentTransition(.numericText())
+                            Text(lines.count == 1 ? "activity mapped" : "activities mapped")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        Spacer()
+                        NavigationLink(value: Route.segments) {
+                            Label("Segments", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 44)
+                                .background(Color.brand, in: Capsule())
+                                .foregroundStyle(Color.onBrand)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    HStack(spacing: 8) {
                         Menu {
                             Picker("Sport", selection: $sport) {
                                 Text("All Sports").tag(Sport?.none)
@@ -42,7 +61,7 @@ struct MapsView: View {
                                 }
                             }
                         } label: {
-                            filterLabel(sport?.plural ?? "All Sports", "figure.mixed.cardio")
+                            filterLabel(sport?.plural ?? "All Sports", sport?.symbol ?? "figure.mixed.cardio")
                         }
                         Menu {
                             Picker("Year", selection: $year) {
@@ -52,26 +71,14 @@ struct MapsView: View {
                         } label: {
                             filterLabel(year.map { String($0) } ?? "All Time", "calendar")
                         }
-                        Spacer()
-                    }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Personal Heatmap").font(.headline)
-                            Text("\(lines.count) activities mapped").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        NavigationLink(value: Route.segments) {
-                            Label("Segments", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 40)
-                                .background(Color.brand, in: Capsule())
-                                .foregroundStyle(.white)
-                        }
                     }
                 }
-                .padding(14)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .foregroundStyle(.primary)
+                .animation(.snappy, value: lines.count)
+                .padding(16)
+                .floatingPanelBackground()
+                // The heatmap is always dark, so the panel over it is too.
+                .environment(\.colorScheme, .dark)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
@@ -79,7 +86,7 @@ struct MapsView: View {
                 if lines.isEmpty {
                     EmptyStateView(symbol: "map", title: model.analysisProgress != nil ? "Building Your Heatmap" : "No Routes Yet",
                                    message: "Outdoor activities with GPS appear here, layered into your personal heatmap.")
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+                        .floatingPanelBackground()
                         .padding(32)
                 }
             }
@@ -92,14 +99,15 @@ struct MapsView: View {
     }
 
     private func filterLabel(_ text: String, _ symbol: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: symbol)
             Text(text)
             Image(systemName: "chevron.down").font(.caption2.weight(.bold))
         }
         .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.white)
         .padding(.horizontal, 12)
-        .frame(minHeight: 36)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .background(Color(.tertiarySystemFill), in: Capsule())
     }
 
@@ -131,7 +139,7 @@ struct SegmentsListView: View {
                 NavigationLink(value: seg) {
                     HStack(spacing: 12) {
                         SportBadge(sport: seg.sport, size: 34)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(seg.name).font(.headline)
                             Text("\(fmt.distanceWithUnit(seg.distance)) · \(fmt.elevationWithUnit(seg.elevationGain)) gain · \(efforts.count) efforts")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -177,9 +185,19 @@ struct SegmentDetailView: View {
                     if let s = coords.first { Annotation("Start", coordinate: s, anchor: .center) { MapDot(color: .green) } }
                     if let e = coords.last { Annotation("End", coordinate: e, anchor: .center) { MapDot(color: .red) } }
                 }
-                .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-                .frame(height: 240)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+                .frame(height: 280)
+                .padding(.horizontal, -16)
+
+                if let best = efforts.first {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your Best").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        HeroNumber(value: fmt.duration(best.elapsed), size: 56)
+                        Text(best.date.formatted(date: .long, time: .omitted)).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                }
 
                 StatRow {
                     StatTile(label: "Distance", value: fmt.distance(segment.distance), unit: fmt.distLabel)
@@ -190,14 +208,14 @@ struct SegmentDetailView: View {
                 .card()
 
                 if efforts.count > 1 {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         CardHeader("Progress", subtitle: "Every effort over time")
                         EffortTrendChart(points: efforts.map { ($0.date, $0.elapsed) }, best: efforts.first?.elapsed)
                     }
                     .card()
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     CardHeader("Your Leaderboard")
                     if efforts.isEmpty {
                         Text("No matching efforts yet.").font(.subheadline).foregroundStyle(.secondary)

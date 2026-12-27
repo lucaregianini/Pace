@@ -42,9 +42,9 @@ struct PaceZonesCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Pace Zones", subtitle: "Threshold pace \(fmt.pace(threshold))/\(fmt.distLabel) (VDOT \(String(format: "%.1f", est.vdot)))")
                 ForEach((0..<6).reversed(), id: \.self) { z in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Text("Z\(z + 1)").font(.caption.weight(.bold)).frame(width: 24, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(PaceZones.names[z]).font(.caption)
                                 Text(range(z, threshold)).font(.caption2).foregroundStyle(.secondary)

@@ -47,7 +47,7 @@ struct CoachNoteLabel: View {
         Label(note, systemImage: "arrow.triangle.2.circlepath")
             .font(.footnote)
             .foregroundStyle(Color.brand)
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -62,7 +62,7 @@ struct SendToWatchButton: View {
 
     var body: some View {
         if WatchWorkouts.isSupported && workout.kind != .rest {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Button {
                     state = .sending
                     Task {
@@ -74,7 +74,7 @@ struct SendToWatchButton: View {
                           systemImage: state == .sent ? "checkmark.circle.fill" : "applewatch")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .glassButton()
                 .disabled(state == .sending || state == .sent)
                 switch state {
                 case .sent:
@@ -106,7 +106,7 @@ struct WorkoutStepsView: View {
                         }
                     }
                     .frame(width: 12)
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(title(s)).font(.subheadline.weight(.semibold))
                         if let range = fmt.paceRange(s.fast, s.slow) {
                             Label(range, systemImage: "speedometer").font(.footnote).foregroundStyle(.secondary)
@@ -114,7 +114,7 @@ struct WorkoutStepsView: View {
                         if let watts = fmt.powerRange(s.powerLow, s.powerHigh) {
                             Label(watts, systemImage: "bolt.fill").font(.footnote).foregroundStyle(.secondary)
                         }
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             if let z = s.zone {
                                 Label("Zone \(z)", systemImage: "heart.fill").font(.caption).foregroundStyle(HRZones.colors[max(0, min(4, z - 1))])
                             }
@@ -158,18 +158,19 @@ struct WorkoutDetailContent: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    WorkoutKindBadge(kind: workout.kind, size: 48)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(workout.date.formatted(.dateTime.weekday(.wide).month().day()))
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Text(workout.title).font(.title2.weight(.bold))
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(workout.title, systemImage: workout.kind.symbol).font(.title3.weight(.semibold))
+                    Text(workout.date.formatted(.dateTime.weekday(.wide).month().day()))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 if workout.kind != .rest {
+                    if workout.isRide {
+                        HeroNumber(value: fmt.durationShort(workout.duration ?? 0), size: 56)
+                    } else {
+                        HeroNumber(value: fmt.distance(workout.distance, decimals: 1), unit: fmt.distLabel, size: 56)
+                    }
                     StatRow {
                         if workout.isRide {
-                            StatTile(label: "Duration", value: fmt.durationShort(workout.duration ?? 0))
                             let main = workout.steps.first { $0.kind == .work }
                             if let lo = main?.powerLow, let hi = main?.powerHigh {
                                 StatTile(label: "Target Power", value: "\(Int(lo))–\(Int(hi))", unit: "W")
@@ -177,7 +178,6 @@ struct WorkoutDetailContent: View {
                                 StatTile(label: "Target", value: "Zone \(z)")
                             }
                         } else {
-                            StatTile(label: "Distance", value: fmt.distance(workout.distance, decimals: 1), unit: fmt.distLabel)
                             if let fast = workout.fast, let slow = workout.slow {
                                 StatTile(label: "Target Pace", value: "\(fmt.pace(fast))–\(fmt.pace(slow))", unit: "/\(fmt.distLabel)")
                                 StatTile(label: "Est. Time", value: fmt.durationShort(workout.distance / ((fast + slow) / 2)))

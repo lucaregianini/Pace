@@ -14,13 +14,24 @@ struct ActivityDetailView: View {
     @State private var showMerge = false
     @State private var confirmUnmerge = false
     @Environment(\.dismiss) private var dismissDetail
+    @Environment(\.dynamicTypeSize) private var dts
 
     var body: some View {
         let a = activity
         ScrollView {
             VStack(spacing: 16) {
                 if showsHero {
-                    mapHero.padding(.horizontal, -16)
+                    mapHero
+                        .overlay(alignment: .bottom) {
+                            if floatsSummary {
+                                summary
+                                    .padding(24)
+                                    .floatingPanelBackground()
+                                    .padding(.horizontal, 16)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .padding(.horizontal, -16)
                 }
 
                 header
@@ -125,11 +136,14 @@ struct ActivityDetailView: View {
         return loaded ? (detail?.route.count ?? 0) > 1 : true
     }
 
+    /// The summary sits on glass over the map; at accessibility sizes it moves below so it can't cover the route.
+    private var floatsSummary: Bool { showsHero && !dts.isAccessibilitySize }
+
     private var mapHero: some View {
         Button { showFullMap = true } label: {
             ZStack {
                 if let route = detail?.route, route.count > 1 {
-                    RoutePreviewMap(route: route, insets: EdgeInsets(top: 104, leading: 16, bottom: 72, trailing: 16))
+                    RoutePreviewMap(route: route, insets: EdgeInsets(top: 104, leading: 16, bottom: floatsSummary ? 256 : 72, trailing: 16))
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 } else {
@@ -137,22 +151,23 @@ struct ActivityDetailView: View {
                     Color(.tertiarySystemFill)
                     RouteShape(points: (model.analyses[activity.id]?.track ?? []).map { .init(lat: $0.lat, lon: $0.lon) })
                         .stroke(Color.brand.opacity(0.4), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                        .padding(EdgeInsets(top: 128, leading: 48, bottom: 96, trailing: 48))
+                        .padding(EdgeInsets(top: 128, leading: 48, bottom: floatsSummary ? 280 : 96, trailing: 48))
                 }
             }
-            .frame(height: 440)
+            .frame(height: floatsSummary ? 624 : 440)
             .clipped()
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [Color.pageBackground.opacity(0), Color.pageBackground], startPoint: .top, endPoint: .bottom)
                     .frame(height: 96)
             }
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .topTrailing) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
                     .floatingControlBackground()
-                    .padding(16)
+                    .padding(.trailing, 16)
+                    .padding(.top, 120)
                     .accessibilityHidden(true)
             }
         }
@@ -162,9 +177,9 @@ struct ActivityDetailView: View {
         .accessibilityHint("Opens the full-screen map")
     }
 
-    private var header: some View {
+    /// Title, distance, time and pace.
+    private var summary: some View {
         let a = activity
-        let note = model.annotation(for: a.id)
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.title(for: a))
@@ -183,6 +198,16 @@ struct ActivityDetailView: View {
             } else {
                 HeroNumber(value: fmt.duration(a.movingTime), size: 64)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var header: some View {
+        let a = activity
+        let note = model.annotation(for: a.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            if !floatsSummary { summary }
             if let parts = model.mergeParts(for: a.id) {
                 Label("Merged from \(parts.count) workouts", systemImage: "arrow.triangle.merge")
                     .font(.footnote.weight(.semibold))

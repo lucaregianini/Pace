@@ -103,7 +103,7 @@ struct ExportActivityView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 Image(systemName: "doc.badge.arrow.up")
                     .font(.largeTitle).imageScale(.large)
                     .foregroundStyle(Color.brand)
@@ -117,7 +117,7 @@ struct ExportActivityView: View {
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 50)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .glassButton(prominent: true)
                     .buttonBorderShape(.roundedRectangle(radius: 14))
                 } else {
                     ProgressView()

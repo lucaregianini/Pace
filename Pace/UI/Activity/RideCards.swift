@@ -39,9 +39,9 @@ struct RidePowerCard: View {
             let maxP = SeriesMath.smoothed(detail.power, window: 5).map(\.v).max() ?? 0
             let weight = model.trends.weight.last?.value
             let ftp = model.ftp
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 CardHeader("Power Analysis", subtitle: ftp.map { "FTP \(Int($0)) W\(model.user.ftp == nil ? " (estimated)" : "")" } ?? "Set your FTP in Settings for intensity and TSS")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
                     StatTile(label: "Normalized", value: "\(Int(np))", unit: "W")
                     StatTile(label: "Average", value: "\(Int(avg))", unit: "W")
                     StatTile(label: "Max (5 s)", value: "\(Int(maxP))", unit: "W")
@@ -59,9 +59,9 @@ struct RidePowerCard: View {
                     let total = max(1, secs.reduce(0, +))
                     Text("Time in Power Zones").font(.subheadline.weight(.semibold))
                     ForEach((0..<7).reversed(), id: \.self) { z in
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Text("Z\(z + 1)").font(.caption.weight(.bold)).frame(width: 24, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(PowerZones.names[z]).font(.caption)
                                     Spacer()
@@ -99,7 +99,7 @@ struct RideClimbsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader("Climbs", subtitle: "\(climbs.count) climbs · \(fmt.elevationWithUnit(climbs.reduce(0) { $0 + $1.gain })) gained")
                 ForEach(climbs) { c in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Image(systemName: "mountain.2.fill").foregroundStyle(c.grade > 0.06 ? .red : .orange).accessibilityHidden(true)
                             Text("Climb \(c.id + 1)").font(.subheadline.weight(.semibold))

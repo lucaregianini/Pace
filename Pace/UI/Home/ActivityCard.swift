@@ -9,11 +9,15 @@ struct ActivityCard: View {
         let a = activity
         let track = model.analyses[a.id]?.track ?? []
         let prs = prCount
+        let showsMap = track.count > 1 && !a.isIndoor
 
         VStack(alignment: .leading, spacing: 0) {
-            if track.count > 1 && !a.isIndoor {
+            if showsMap {
                 RouteSnapshotView(id: a.id, track: track)
                     .frame(height: 200)
+                    .overlay(alignment: .topTrailing) {
+                        if let e = model.insights.effort[a.id] { EffortPill(effort: e, floating: true).padding(12) }
+                    }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -29,7 +33,7 @@ struct ActivityCard: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
-                    if let e = model.insights.effort[a.id] { EffortPill(effort: e) }
+                    if !showsMap, let e = model.insights.effort[a.id] { EffortPill(effort: e) }
                 }
 
                 let lead = stats.first

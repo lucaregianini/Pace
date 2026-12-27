@@ -7,7 +7,7 @@ struct WidgetGallery: View {
     var body: some View {
         let entry = SnapshotEntry(date: .now, snapshot: WidgetSnapshot.load() ?? .placeholder)
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 16) {
                     system(WeekWidgetView(entry: entry, familyOverride: .systemSmall), w: 170)
                     system(LastActivityWidgetView(entry: entry, familyOverride: .systemSmall), w: 170)
@@ -16,7 +16,7 @@ struct WidgetGallery: View {
                 system(LastActivityWidgetView(entry: entry, familyOverride: .systemMedium), w: 356)
                 HStack(spacing: 16) {
                     system(StatusWidgetView(entry: entry, familyOverride: .systemSmall), w: 170)
-                    VStack(spacing: 10) {
+                    VStack(spacing: 12) {
                         accessory(WeekWidgetView(entry: entry, familyOverride: .accessoryCircular), w: 72, h: 72)
                         accessory(WeekWidgetView(entry: entry, familyOverride: .accessoryInline), w: 170, h: 24)
                     }
@@ -40,7 +40,7 @@ struct WidgetGallery: View {
         v.frame(width: w, height: h)
             .foregroundStyle(.white)
             .environment(\.colorScheme, .dark)
-            .padding(6)
+            .padding(8)
             .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
     }
 }
