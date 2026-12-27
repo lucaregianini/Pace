@@ -73,6 +73,8 @@ enum RouteStyler {
 
 struct RoutePreviewMap: View {
     let route: [RoutePoint]
+    /// Space covered by bars or text, so the route stays centered in the visible part.
+    var insets = EdgeInsets()
 
     var body: some View {
         let coords = Geo.simplify(route, epsilon: 2, lat: \.lat, lon: \.lon).map(\.coordinate)
@@ -91,6 +93,7 @@ struct RoutePreviewMap: View {
             }
         }
         .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+        .safeAreaPadding(insets)
     }
 }
 

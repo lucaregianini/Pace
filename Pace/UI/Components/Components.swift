@@ -93,6 +93,69 @@ extension CardHeader where Trailing == EmptyView {
     }
 }
 
+/// The one number a card or screen is about, with its unit.
+struct HeroNumber: View {
+    let value: String
+    var unit: String?
+    var size: CGFloat = 48
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(value)
+                .scaledFont(size)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            if let unit {
+                Text(unit).font(.title3.weight(.semibold)).fontDesign(.rounded).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+/// Card-shaped placeholder shown while content loads, so the layout doesn't jump.
+struct SkeletonCard: View {
+    var height: CGFloat = 160
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            bar(width: 160)
+            bar(width: 96)
+            Spacer(minLength: 0)
+        }
+        .frame(height: height)
+        .card()
+        .accessibilityHidden(true)
+    }
+
+    private func bar(width: CGFloat) -> some View {
+        Capsule().fill(Color(.tertiarySystemFill)).frame(width: width, height: 16)
+    }
+}
+
+extension View {
+    /// Floating controls only: Liquid Glass where available, material on earlier systems.
+    @ViewBuilder
+    func floatingControlBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(.regularMaterial, in: Circle())
+        }
+    }
+
+    /// Opens a screen out of the card that was tapped (interruptible, swipe down to return).
+    @ViewBuilder
+    func zoomDestination(id: some Hashable, in namespace: Namespace.ID?) -> some View {
+        if let namespace {
+            navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else {
+            self
+        }
+    }
+}
+
 struct StatTile: View {
     let label: String
     let value: String
@@ -278,9 +341,11 @@ enum Route: Hashable {
 }
 
 struct ActivityDestinations: ViewModifier {
+    var zoom: Namespace.ID?
+
     func body(content: Content) -> some View {
         content
-            .navigationDestination(for: ActivitySummary.self) { ActivityDetailView(activity: $0) }
+            .navigationDestination(for: ActivitySummary.self) { ActivityDetailView(activity: $0).zoomDestination(id: $0.id, in: zoom) }
             .navigationDestination(for: Segment.self) { SegmentDetailView(segment: $0) }
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -303,5 +368,5 @@ struct ActivityDestinations: ViewModifier {
 }
 
 extension View {
-    func activityDestinations() -> some View { modifier(ActivityDestinations()) }
+    func activityDestinations(zoom: Namespace.ID? = nil) -> some View { modifier(ActivityDestinations(zoom: zoom)) }
 }

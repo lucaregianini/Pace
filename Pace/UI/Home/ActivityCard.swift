@@ -10,52 +10,59 @@ struct ActivityCard: View {
         let track = model.analyses[a.id]?.track ?? []
         let prs = prCount
 
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                SportBadge(sport: a.sport, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.title(for: a))
-                        .font(.headline)
-                        .lineLimit(2)
-                    Text(a.start.relativeDay)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-                if let e = model.insights.effort[a.id] { EffortPill(effort: e) }
-            }
-
-            StatRow(spacing: 12) {
-                ForEach(Array(stats.enumerated()), id: \.offset) { _, s in
-                    StatTile(label: s.0, value: s.1, unit: s.2)
-                }
-            }
-
-            if prs > 0 || model.annotation(for: a.id).tag != nil {
-                HStack(spacing: 12) {
-                    if let tag = model.annotation(for: a.id).tag {
-                        Label(tag.name, systemImage: tag.symbol)
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
-                    }
-                    if prs > 0 {
-                        Label(prs == 1 ? "1 personal record" : "\(prs) achievements", systemImage: "trophy.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.brand)
-                    }
-                }
-            }
-
+        VStack(alignment: .leading, spacing: 0) {
             if track.count > 1 && !a.isIndoor {
                 RouteSnapshotView(id: a.id, track: track)
-                    .frame(height: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(height: 200)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.title(for: a))
+                            .font(.headline)
+                            .lineLimit(2)
+                        Label(a.start.relativeDay, systemImage: a.sport.symbol)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    if let e = model.insights.effort[a.id] { EffortPill(effort: e) }
+                }
+
+                let lead = stats.first
+                StatRow(spacing: 16) {
+                    if let lead {
+                        HeroNumber(value: lead.1, unit: lead.2, size: 34)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel("\(lead.0) \(lead.1) \(lead.2 ?? "")")
+                    }
+                    ForEach(Array(stats.dropFirst().enumerated()), id: \.offset) { _, s in
+                        StatTile(label: s.0, value: s.1, unit: s.2)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+
+                if prs > 0 || model.annotation(for: a.id).tag != nil {
+                    HStack(spacing: 12) {
+                        if let tag = model.annotation(for: a.id).tag {
+                            Label(tag.name, systemImage: tag.symbol)
+                                .foregroundStyle(.secondary)
+                        }
+                        if prs > 0 {
+                            Label(prs == 1 ? "1 personal record" : "\(prs) achievements", systemImage: "trophy.fill")
+                                .foregroundStyle(Color.brand)
+                        }
+                    }
+                    .font(.footnote.weight(.semibold))
+                }
+            }
+            .padding(16)
         }
-        .card()
+        .card(padding: 0)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(Rectangle())
     }
 

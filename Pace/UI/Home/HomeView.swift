@@ -6,6 +6,7 @@ struct HomeView: View {
     @State private var filter: Sport?
     @State private var search = ""
     @State private var path = NavigationPath()
+    @Namespace private var zoom
 
     private var filtered: [ActivitySummary] {
         model.activities.filter { a in
@@ -27,7 +28,8 @@ struct HomeView: View {
                     }
                     if filtered.isEmpty {
                         if model.phase == .loading {
-                            ProgressView("Importing workouts…").padding(.vertical, 60)
+                            ForEach(0..<3, id: \.self) { _ in SkeletonCard() }
+                            Text("Importing workouts…").font(.footnote).foregroundStyle(.secondary)
                         } else {
                             if search.isEmpty {
                                 ContentUnavailableView("No Activities Yet", systemImage: "figure.run.circle",
@@ -43,6 +45,7 @@ struct HomeView: View {
                             ActivityCard(activity: a)
                         }
                         .buttonStyle(.pressable)
+                        .matchedTransitionSource(id: a.id, in: zoom)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Opens activity details")
                     }
@@ -54,7 +57,8 @@ struct HomeView: View {
             .navigationTitle("Activities")
             .searchable(text: $search, prompt: "Search titles and notes")
             .refreshable { await model.refresh(force: true) }
-            .activityDestinations()
+            .activityDestinations(zoom: zoom)
+            .sensoryFeedback(.selection, trigger: filter)
             .onChange(of: model.pendingActivityID, initial: true) { _, id in
                 guard let id, let a = model.activity(id) else { return }
                 path = NavigationPath()
@@ -90,23 +94,20 @@ struct WeekSnapshotCard: View {
         }
         let goal = model.user.goals.first { $0.period == .week }
 
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("This Week").font(.headline)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This Week").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    HeroNumber(value: fmt.distance(now.distance, decimals: 1), unit: fmt.distLabel, size: 56)
+                    Text("\(fmt.durationShort(now.time)) · \(now.count) workout\(now.count == 1 ? "" : "s") · \(fmt.elevationWithUnit(now.elevation)) climbed")
+                        .font(.subheadline).monospacedDigit()
                     Text(deltaText(now: now.time, last: last.time))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 if let goal {
-                    GoalRing(progress: model.progress(for: goal) / max(goal.target, 1), size: 44, lineWidth: 6)
+                    GoalRing(progress: model.progress(for: goal) / max(goal.target, 1), size: 56, lineWidth: 6)
                 }
-            }
-            StatRow(spacing: 8) {
-                StatTile(label: "Distance", value: fmt.distance(now.distance, decimals: 1), unit: fmt.distLabel)
-                StatTile(label: "Time", value: fmt.durationShort(now.time))
-                StatTile(label: "Elevation", value: fmt.elevation(now.elevation), unit: fmt.elevLabel)
-                StatTile(label: "Workouts", value: "\(now.count)")
             }
             Chart(days, id: \.0) { day in
                 BarMark(x: .value("Day", day.0, unit: .day), y: .value("Minutes", day.1), width: .ratio(0.45))
@@ -119,7 +120,7 @@ struct WeekSnapshotCard: View {
                 }
             }
             .chartYAxis(.hidden)
-            .frame(height: 70)
+            .frame(height: 72)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Minutes of training per day this week")
             .accessibilityValue(days.map { "\($0.0.formatted(.dateTime.weekday(.wide))) \(Int($0.1)) minutes" }.joined(separator: ", "))

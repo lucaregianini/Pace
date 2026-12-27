@@ -52,17 +52,17 @@ struct TodayRunCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label(pick.planContext ?? "Today's Run", systemImage: pick.planContext == nil ? "sparkles" : "calendar")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.brand)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     Spacer()
                     if done != nil {
-                        Label("Done", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                        Label("Done", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
                     }
                 }
                 HStack(spacing: 12) {
                     WorkoutKindBadge(kind: w.kind, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(w.title).font(.headline)
+                        Text(w.title).font(.title3.weight(.semibold))
                         if w.kind == .rest {
                             Text("Take it easy today").font(.subheadline).foregroundStyle(.secondary)
                         } else {

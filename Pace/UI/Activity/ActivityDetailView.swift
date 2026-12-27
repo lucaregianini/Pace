@@ -19,30 +19,8 @@ struct ActivityDetailView: View {
         let a = activity
         ScrollView {
             VStack(spacing: 16) {
-                if let route = detail?.route, route.count > 1, !a.isIndoor {
-                    Button { showFullMap = true } label: {
-                        RoutePreviewMap(route: route)
-                            .allowsHitTesting(false)
-                            .frame(height: 300)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                    .frame(width: 44, height: 44)
-                                    .background(.regularMaterial, in: Circle())
-                                    .padding(10)
-                                    .accessibilityHidden(true)
-                            }
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Route map")
-                    .accessibilityHint("Opens the full-screen map")
-                } else if !loaded, a.hasDistance, !a.isIndoor {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(Color(.tertiarySystemFill))
-                        .frame(height: 300)
-                        .overlay(ProgressView())
+                if showsHero {
+                    mapHero.padding(.horizontal, -16)
                 }
 
                 header
@@ -76,7 +54,8 @@ struct ActivityDetailView: View {
                     SegmentEffortsCard(activity: a)
                     MatchedActivitiesCard(activity: a)
                 } else if !loaded {
-                    ProgressView().padding(40)
+                    SkeletonCard()
+                    SkeletonCard(height: 240)
                 } else {
                     Text("Detailed samples for this workout aren't available.")
                         .font(.footnote)
@@ -88,8 +67,10 @@ struct ActivityDetailView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
+        .ignoresSafeArea(edges: showsHero ? .top : [])
         .background(Color.pageBackground)
         .navigationTitle(a.sport.name)
+        .toolbar(removing: showsHero ? .title : nil)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -134,23 +115,73 @@ struct ActivityDetailView: View {
         }
         .task(id: a.id) {
             detail = await model.detail(for: a)
-            loaded = true
+            withAnimation(.easeOut(duration: 0.25)) { loaded = true }
         }
+    }
+
+    /// Outdoor workouts open with the route edge to edge, behind the status bar.
+    private var showsHero: Bool {
+        guard activity.hasDistance, !activity.isIndoor else { return false }
+        return loaded ? (detail?.route.count ?? 0) > 1 : true
+    }
+
+    private var mapHero: some View {
+        Button { showFullMap = true } label: {
+            ZStack {
+                if let route = detail?.route, route.count > 1 {
+                    RoutePreviewMap(route: route, insets: EdgeInsets(top: 104, leading: 16, bottom: 72, trailing: 16))
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                } else {
+                    // The stored track sketches the route until the map is ready.
+                    Color(.tertiarySystemFill)
+                    RouteShape(points: (model.analyses[activity.id]?.track ?? []).map { .init(lat: $0.lat, lon: $0.lon) })
+                        .stroke(Color.brand.opacity(0.4), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                        .padding(EdgeInsets(top: 128, leading: 48, bottom: 96, trailing: 48))
+                }
+            }
+            .frame(height: 440)
+            .clipped()
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [Color.pageBackground.opacity(0), Color.pageBackground], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 96)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .floatingControlBackground()
+                    .padding(16)
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(detail == nil)
+        .accessibilityLabel("Route map")
+        .accessibilityHint("Opens the full-screen map")
     }
 
     private var header: some View {
         let a = activity
         let note = model.annotation(for: a.id)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                SportBadge(sport: a.sport, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(a.start.formatted(.dateTime.weekday(.wide).month().day().year().hour().minute()))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Text(model.title(for: a))
-                        .font(.title2.weight(.bold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.title(for: a))
+                    .font(.title2.weight(.bold))
+                Label(a.start.formatted(.dateTime.weekday(.wide).month().day().year().hour().minute()), systemImage: a.sport.symbol)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if a.hasDistance {
+                let pace = fmt.paceOrSpeed(a.avgSpeed, sport: a.sport)
+                HeroNumber(value: fmt.distance(a.distance), unit: fmt.distLabel, size: 64)
+                StatRow(spacing: 16) {
+                    StatTile(label: "Moving Time", value: fmt.duration(a.movingTime), large: true)
+                    StatTile(label: "Avg \(fmt.paceOrSpeedLabel(a.sport))", value: pace.0, unit: pace.1, large: true)
                 }
+            } else {
+                HeroNumber(value: fmt.duration(a.movingTime), size: 64)
             }
             if let parts = model.mergeParts(for: a.id) {
                 Label("Merged from \(parts.count) workouts", systemImage: "arrow.triangle.merge")
@@ -187,23 +218,18 @@ struct ActivityStatsGrid: View {
 
     var body: some View {
         let items = stats
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
+        if !items.isEmpty { LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                 StatTile(label: s.0, value: s.1, unit: s.2)
             }
         }
-        .card()
+        .card() }
     }
 
+    /// Distance, time and average pace lead the page header, so they aren't repeated here.
     private var stats: [(String, String, String?)] {
         let a = activity
         var out: [(String, String, String?)] = []
-        if a.hasDistance {
-            out.append(("Distance", fmt.distance(a.distance), fmt.distLabel))
-            let ps = fmt.paceOrSpeed(a.avgSpeed, sport: a.sport)
-            out.append(("Avg \(fmt.paceOrSpeedLabel(a.sport))", ps.0, ps.1))
-        }
-        out.append(("Moving Time", fmt.duration(a.movingTime), nil))
         if a.elapsedTime - a.movingTime > 30 {
             out.append(("Elapsed Time", fmt.duration(a.elapsedTime), nil))
         }

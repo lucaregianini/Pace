@@ -10,9 +10,9 @@ struct TrainingView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     AnalysisStatusView()
+                    TrainingStatusCard()
                     PlanSummaryCard()
                     WeekInReviewCard()
-                    TrainingStatusCard()
                     WeeklyEffortCard()
                     FitnessCard()
                     WeeklyVolumeCard()
@@ -54,16 +54,15 @@ struct TrainingStatusCard: View {
         let today = model.insights.fitness.last
         let status = TrainingStatus(point: today)
         let weekAgo = model.insights.fitness.dropLast(7).last
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: status.symbol)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(status.color.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Training Status").font(.caption).foregroundStyle(.secondary)
-                    Text(status.title).font(.title2.weight(.bold))
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Training Status").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(status.title).scaledFont(40).lineLimit(1).minimumScaleFactor(0.6)
+                    Image(systemName: status.symbol)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(status.color)
+                        .accessibilityHidden(true)
                 }
             }
             Text(status.message).font(.subheadline).foregroundStyle(.secondary)
@@ -436,8 +435,7 @@ struct WeeklyEffortCard: View {
             CardHeader("Weekly Relative Effort", subtitle: "Compared with your previous 3 weeks")
             HStack(alignment: .firstTextBaseline) {
                 Text("\(Int(current.rounded()))")
-                    .scaledFont(40, weight: .bold, design: .rounded)
-                    .foregroundStyle(EffortLevel.color(current / 4))
+                    .scaledFont(28, weight: .bold, design: .rounded)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.0).font(.subheadline.weight(.semibold)).foregroundStyle(status.1)
                     Text("Range \(Int(lo))–\(Int(hi))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
