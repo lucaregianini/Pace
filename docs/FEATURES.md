@@ -1,0 +1,79 @@
+# Everything Pace does
+
+[Back to the README](../README.md)
+
+**Activities**
+- Feed of every workout (runs, rides, walks, hikes, swims, strength, HIIT, yoga…) with map snapshots, Relative Effort and PR badges
+- **Merge workouts**: accidentally ended instead of pausing? Merge the pieces into one activity. Distance, time, pace and averages are recalculated; routes, charts, splits and best efforts are joined; each piece shows as a lap. Apple Health isn't modified, and you can unmerge anytime.
+- Search by title or notes, filter by sport, edit titles, notes, perceived exertion (RPE), gear and tags (Race, Long Run, Workout…)
+- This-week summary with a daily chart and goal ring
+
+**Activity analysis**
+- Interactive route map coloured by pace, heart rate or elevation, with distance markers
+- Distance, moving and elapsed time, pace or speed, **grade-adjusted pace (GAP)**, best pace, elevation, heart rate, cadence, power, calories and weather
+- **On-device insights**: PRs, negative splits, pacing consistency, aerobic decoupling, comparison with similar recent workouts, intensity mix, hills and heat
+- **Relative Effort** (TRIMP), with time in each of 5 **heart-rate zones**
+- **Pace zones** from your VDOT threshold pace
+- **Splits** per km or mile with pace bars, elevation and HR, and a GAP toggle
+- **Laps** and segments recorded on the watch
+- **Treadmill runs** get the full Run Analysis too. Distance comes from Apple Watch's running-speed or distance samples and is scaled to the official total
+- **Analysis charts** with scrubbing: pace, heart rate, elevation, cadence, power, stride length, vertical oscillation and ground contact time
+- **Best efforts** found anywhere in the activity (400m → marathon; 5 km → 100 mi for rides), ranked against your all-time list
+- **Power curve** compared with your all-time best
+- **Segments**: create one from any section of a route; Pace finds every past and future pass and keeps a leaderboard
+- **Matched activities**: every time you ran the same route, with a trend chart
+- **GPX export** of your own data (route, elevation, time, HR). There's no social sharing or posting; Pace is just for you
+
+**Full Run Analysis** (every run, from the activity page)
+- **Charts**: pace, heart rate, elevation, grade, cadence, power, stride length, vertical oscillation and ground contact time, all scrubbed together, with a live position marker on the map
+- **Splits**: split-pace chart with GAP; a detailed split table (time, pace, GAP, avg/max HR, climb and descent, cadence, stride, power); auto-detected **intervals** with rep consistency; **climbs** with grade and VAM; watch laps
+- **Form**: running dynamics scored against benchmark bands (cadence, ground contact, vertical oscillation, vertical ratio); stride and power (normalized power, W/kg, running effectiveness); form changes from the first to the last third; cadence vs. pace
+- **Efficiency**: efficiency factor, aerobic decoupling and its trend, pace vs. HR drift scatter, pace and HR distributions, estimated training effect and load focus, the run's VDOT and race equivalents, comparison with your similar runs from the last 90 days
+
+**Training**
+- Training status (Fresh, Maintaining, Productive, Overreaching)
+- **Weekly Relative Effort** compared with your 3-week range
+- **Fitness & Freshness** (42-day fitness, 7-day fatigue, form)
+- Weekly volume by distance, time, elevation or count, per sport, over 12, 26 or 52 weeks
+- Year-to-date cumulative distance against last year
+- **Training log** calendar, streaks, and weekly/monthly/yearly **goals**
+
+**Maps**
+- **Personal heatmap** of every GPS activity, filterable by sport and year
+- Segment list and per-segment leaderboards
+
+**Records**
+- **Race predictor** and **VDOT**, with predicted times from 1 mile to the marathon and Daniels training paces
+- Running and cycling best efforts with history charts and top-15 lists
+- Races list (activities you tag as a race)
+- Cycling power curve (all-time vs. 90 days) and estimated FTP
+- All-time bests: longest run and ride, biggest climb, highest effort…
+- **Health trends**: Cardio Fitness (VO₂max), resting HR, HRV and weight
+
+**Coach: Today's Run and Training Plans**
+- **Today's Run** on the Activities tab. The coach reads your data (days since your last run, recent volume, fatigue/form, last hard session and last long run, VDOT) and picks a workout with distance, pace targets, HR zones and step-by-step structure, plus "Why this workout". Shorter, longer and "choose a different workout" options are available.
+- **Training Plans** for 5K, 10K, Half and Marathon (Training tab):
+  - Assesses your current fitness: weekly average, longest run, last run, prediction, PR, and readiness status (fresh, fatigued, returning…).
+  - Recommends a plan length. You choose the weeks, runs per week (3–6), long-run day and start date.
+  - Goals: Just Finish, Race My Fitness, Beat My PR, or a Custom Time, with a feasibility check (Realistic / Challenging / Ambitious).
+  - Periodized base → build → peak → taper → race week, with recovery weeks, progressive volume and paces that improve toward your goal VDOT.
+  - Tracks your runs against the plan automatically: done/missed, weekly volume and adherence. Today's Run follows the plan and suggests swapping for an easy run when you're fatigued.
+
+**Cycling**
+- Ride power analysis: normalized power, intensity factor, TSS, variability index, work (kJ), W/kg, and time in Coggan power zones
+- Ride climbs with gain, grade, VAM and power (W/kg)
+- FTP: automatic (95% of best 20-minute power) or custom, in Settings
+
+**Widgets, Siri and notifications**
+- Home screen widgets: **This Week** (distance, time, daily bars, goal), **Last Workout** (route, pace, effort) and **Training Status** (fitness, fatigue, form)
+- Lock screen widgets: weekly goal gauge, a weekly summary line, last workout and training status
+- Control Center button that opens Pace
+- **Siri / Shortcuts**: "How's my training week in Pace", "How was my last workout in Pace", "What's my training status in Pace"
+- **Background sync**: when your Watch saves a workout, Pace wakes up, analyzes it, updates the widgets and (optionally) notifies you about new PRs
+- Tapping a widget or notification opens the matching workout
+
+**You**
+- All-time and year-by-sport totals
+- **Year in Sport**: a grid of every day of the year, hours per month, favourite days, time of day and sport mix
+- **Gear** tracking (shoes and bikes) with automatic mileage and replacement warnings
+- Settings: units, max and resting HR (automatic or custom), zone method, re-analysis, data source
