@@ -1,25 +1,65 @@
+<div align="center">
+
 # Pace
 
-A personal, free alternative to Strava's subscription analysis. Pace reads every workout your Apple Watch has ever saved to Apple Health, past and future, and analyzes it on your iPhone. There's no account, no server and no subscription.
+**Training analysis for runners and cyclists, built on Apple Health. No account, no server and no subscription.**
 
-## Install on your iPhone
+![Swift](https://img.shields.io/badge/SwiftUI-iOS_18%2B-F05138?logo=swift&logoColor=white)
+![HealthKit](https://img.shields.io/badge/HealthKit-read_only-FF2D55)
+![Dependencies](https://img.shields.io/badge/dependencies-none-2EA44F)
 
-1. **Sign in to Xcode** (one time only): open Xcode › Settings › Accounts › **+** › Apple ID, and sign in with the account for team `YOURTEAMID`. Command-line builds need this so Xcode can register `com.lucar.Pace` with the HealthKit capability.
-2. Unlock your iPhone and keep it connected (USB or the same Wi-Fi).
-3. Run:
+![Activities, training and maps](Screenshots/hero.png)
 
-   ```bash
-   cd ~/Downloads/Pace && ./install-iphone.sh
-   ```
+</div>
 
-   The script bumps the build number, builds, installs, launches and checks the installed build.
-4. In the app, tap **Connect Apple Health**, then **Turn On All** › **Allow**. Pace imports your whole workout history and analyzes it in the background; a progress card shows how far it has got.
+Pace reads the workouts an Apple Watch has saved to Apple Health and analyses them on the iPhone. I built it because I wanted the detailed analysis that usually sits behind a subscription, without sending my health data to anyone.
 
-## TestFlight
+## Highlights
 
-See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a signed App Store build, and `./testflight.sh --upload` sends it to TestFlight.
+- **Full run analysis**: pace, heart rate, elevation, cadence and power charts that move together with the map
+- **Coach**: suggests today's run and explains why, and builds 5K to marathon plans that adapt to you
+- **Fitness and freshness**: how fit and how tired you are, from your own history
+- **Best efforts and race predictions**, found anywhere inside a workout
+- **Maps**: a personal heatmap, segments and matched routes
+- **Widgets, Siri and background sync**
 
-## Features
+![Records, coach and run analysis](Screenshots/more.png)
+
+<sub>All screenshots use the app's built-in sample data. No real workouts, routes or health data are shown.</sub>
+
+## Interesting problems
+
+- **Reading years of workouts quickly.** Each workout is analysed once, in parallel, and cached. Later launches only look at what's new.
+- **Never saving a wrong result.** Health data can't be read while an iPhone is locked, so an unreadable workout is retried later and not saved as empty.
+- **Hills.** Grade-adjusted pace makes a hilly run comparable with a flat one.
+- **Plans that react.** The coach swaps in an easier run when recent training shows you're tired.
+
+## Try it
+
+You need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+1. Put your own team ID in `project.yml` and run `xcodegen generate`.
+2. Open `Pace.xcodeproj` and run it in the Simulator.
+3. Tap **Explore with Sample Data**. It creates about 11 months of made-up training around Milan.
+
+## How it works
+
+- `HealthKitSource` reads `HKWorkout`s, GPS routes (`HKWorkoutRoute`) and time series via `HKStatisticsCollectionQuery`. Health de-duplicates overlapping Watch and iPhone samples for you. The app is read-only and never writes to Health.
+- Each workout is analyzed once in the background (`Analyzer`), and the results are cached in Application Support. Re-opening the app only analyzes new workouts.
+- `Insights` derives cross-activity data: Fitness, records, power bests and matched routes.
+- **Widgets** read a small pre-formatted snapshot the app writes to the App Group `group.com.lucar.Pace` (`Shared/WidgetSnapshot.swift`). Debug builds can preview every widget with the `-widgetGallery` launch argument.
+- **Sample data**: run on the Simulator with `-demo` (or tap **Explore with Sample Data**) to get about 11 months of realistic training around Milan.
+
+## Project
+
+- iOS 18+, SwiftUI, Swift Charts, MapKit and HealthKit, with no third-party packages.
+- `project.yml` is the XcodeGen spec. Run `xcodegen generate` after adding files.
+- There are no automated tests yet. That's the next thing I'd add, starting with the analysis code.
+
+<details>
+<summary><b>Full feature list</b></summary>
+
+## Everything it does
 
 **Activities**
 - Feed of every workout (runs, rides, walks, hikes, swims, strength, HIIT, yoga…) with map snapshots, Relative Effort and PR badges
@@ -97,15 +137,16 @@ See [TESTFLIGHT.md](TESTFLIGHT.md). `./testflight.sh` archives and exports a sig
 - **Gear** tracking (shoes and bikes) with automatic mileage and replacement warnings
 - Settings: units, max and resting HR (automatic or custom), zone method, re-analysis, data source
 
-## How it works
+</details>
 
-- `HealthKitSource` reads `HKWorkout`s, GPS routes (`HKWorkoutRoute`) and time series via `HKStatisticsCollectionQuery`. Health de-duplicates overlapping Watch and iPhone samples for you. The app is read-only and never writes to Health.
-- Each workout is analyzed once in the background (`Analyzer`), and the results are cached in Application Support. Re-opening the app only analyzes new workouts.
-- `Insights` derives cross-activity data: Fitness, records, power bests and matched routes.
-- **Widgets** read a small pre-formatted snapshot the app writes to the App Group `group.com.lucar.Pace` (`Shared/WidgetSnapshot.swift`). Debug builds can preview every widget with the `-widgetGallery` launch argument.
-- **Sample data**: run on the Simulator with `-demo` (or tap **Explore with Sample Data**) to get about 11 months of realistic training around Milan.
+## How I built this
 
-## Project
+I decided what the app should do and how it should look, and tested it on my own iPhone and Apple Watch. I used AI coding assistants to write much of the code.
 
-- `project.yml` is the XcodeGen spec. Run `xcodegen generate` after adding files.
-- iOS 18+, SwiftUI, Swift Charts, MapKit and HealthKit, with no third-party dependencies.
+## Privacy
+
+Pace never writes to Apple Health and has no analytics or tracking. What you create in the app is backed up to your own iCloud, and you can turn that off. See [PRIVACY.md](PRIVACY.md).
+
+## Licence
+
+[MIT](LICENSE)
